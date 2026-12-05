@@ -1,41 +1,51 @@
-'use client'
+'use client';
 
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 
 type AuthContextType = {
-  isLoggedIn: boolean
-  login: (token: string) => void
-  logout: () => void
-}
+  isLoggedIn: boolean;
+  authLoading: boolean;
+  login: (token: string) => void;
+  logout: () => void;
+};
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined)
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [isLoggedIn, setIsLoggedIn] = useState(false)
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => {
-    if (localStorage.getItem('token')) setIsLoggedIn(true)
-  }, [])
+    try {
+      if (localStorage.getItem('token')) {
+        setIsLoggedIn(true);
+      }
+    } finally {
+      setAuthLoading(false);
+    }
+  }, []);
 
   const login = (token: unknown) => {
-    localStorage.setItem('token', token as string)
-    setIsLoggedIn(true)
-  }
+    if (typeof token === 'string' && token.trim()) {
+      localStorage.setItem('token', token);
+      setIsLoggedIn(true);
+    }
+  };
 
   const logout = () => {
-    localStorage.removeItem('token')
-    setIsLoggedIn(false)
-  }
+    localStorage.removeItem('token');
+    setIsLoggedIn(false);
+  };
 
   return (
-    <AuthContext.Provider value={{ isLoggedIn, login, logout }}>
+    <AuthContext.Provider value={{ isLoggedIn, authLoading, login, logout }}>
       {children}
     </AuthContext.Provider>
-  )
+  );
 }
 
 export const useAuth = () => {
-  const context = useContext(AuthContext)
-  if (!context) throw new Error('useAuth must be used within AuthProvider')
-  return context
-}
+  const context = useContext(AuthContext);
+  if (!context) throw new Error('useAuth must be used within AuthProvider');
+  return context;
+};

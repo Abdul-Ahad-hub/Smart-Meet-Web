@@ -1,80 +1,130 @@
 'use client';
 
-import { BarChart3, FileText, Zap, Shield, Users, Clock, UserPlus, Building2, UsersRound, Calendar, Eye, FileBarChart, CheckCircle2, Send } from 'lucide-react';
-import { useState, useEffect, useRef } from 'react';
+import {
+  BarChart3,
+  FileText,
+  Zap,
+  Shield,
+  Users,
+  Clock,
+  UserPlus,
+  Building2,
+  UsersRound,
+  Calendar,
+  Eye,
+  FileBarChart,
+  CheckCircle2,
+  Send,
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+} from 'lucide-react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { API_PREFIX } from '@/constants/api';
 
-const submitResponse = async (data: { name: string; email: string; message: string }) => {
-  try {
-    const response = await axios.post(
-      `${API_PREFIX}/api/getFeedback`,
-      {
-        name: data.name,
-        email: data.email,
-        response: data.message,
+const submitResponse = async (data: {
+  name: string;
+  email: string;
+  message: string;
+}) => {
+  const response = await axios.post(
+    `${API_PREFIX}/api/getFeedback`,
+    {
+      name: data.name,
+      email: data.email,
+      response: data.message,
+    },
+    {
+      headers: {
+        'Content-Type': 'application/json',
       },
-      {
-        headers: {
-          "Content-Type": "application/json",
-        },
-      }
-    );
-    return response.data;
-  } catch (error) {
-    console.error('Error submitting contact form:', error);
-    throw error;
-  }
+    }
+  );
+  return response.data;
 };
 
 const features = [
   {
     icon: BarChart3,
     title: 'High Accuracy Engagement Tracking',
-    description: 'Track participant engagement and attention levels with high accuracy.',
+    description:
+      'Measure real-time gaze focus and posture signals without disrupting the call.',
   },
   {
     icon: FileText,
     title: 'Smart Reports',
-    description: 'Automated summaries with attendance, participation metrics, and engagement scores.',
+    description:
+      'Automated post-meeting summaries with attendance, active duration, and engagement scores.',
   },
   {
     icon: Zap,
     title: 'Instant Connection',
-    description: 'Browser-based meetings with zero downloads. Join in one click.',
+    description: 'Browser-based HD video and chat meetings with zero downloads required.',
   },
   {
     icon: Shield,
-    title: 'Enterprise Grade Security',
-    description: 'End-to-end encryption with compliance-ready data protection.',
+    title: 'Organization Access Control',
+    description:
+      'JWT authentication, role-scoped permissions, and optional domain restrictions.',
   },
   {
     icon: Users,
-    title: 'Advanced Collaboration',
-    description: 'In-meeting chat, Screen sharing enhancing seamless communication among participants.',
+    title: 'Seamless Collaboration',
+    description:
+      'Screen sharing, focus view, and live meeting chat built directly into every room.',
   },
   {
     icon: Clock,
-    title: 'AI Insights',
-    description: 'Optimize meeting effectiveness with ML-powered recommendations.',
-  }
+    title: 'AI Facial Insights',
+    description:
+      'Deep learning engagement classification combined with live MediaPipe tracking.',
+  },
 ];
 
 const workflowSteps = [
-  { step: 1, title: "Signup or Login", icon: UserPlus, description: "Create your account or sign in securely" },
-  { step: 2, title: "Create Organization", icon: Building2, description: "Set up your workspace and brand" },
-  { step: 3, title: "Enroll Members", icon: UsersRound, description: "Invite your team members to join" },
-  { step: 4, title: "Schedule Meetings", icon: Calendar, description: "Plan and organize video conferences" },
-  { step: 5, title: "Track & Monitor", icon: Eye, description: "Real-time engagement analytics" },
-  { step: 6, title: "Get Reports", icon: FileBarChart, description: "Comprehensive attentiveness insights" }
+  {
+    step: 1,
+    title: 'Signup or Login',
+    icon: UserPlus,
+    description: 'Create your account and verify your email securely',
+  },
+  {
+    step: 2,
+    title: 'Create Organization',
+    icon: Building2,
+    description: 'Set up your team workspace and invite code',
+  },
+  {
+    step: 3,
+    title: 'Enroll Members',
+    icon: UsersRound,
+    description: 'Share your organization code with your team',
+  },
+  {
+    step: 4,
+    title: 'Schedule Meetings',
+    icon: Calendar,
+    description: 'Launch instant calls or schedule upcoming sessions',
+  },
+  {
+    step: 5,
+    title: 'Track & Monitor',
+    icon: Eye,
+    description: 'Live gaze and posture analytics inside every call',
+  },
+  {
+    step: 6,
+    title: 'Review Reports',
+    icon: FileBarChart,
+    description: 'Export CSV or PDF engagement reports after every session',
+  },
 ];
 
 type FormState = 'idle' | 'submitting' | 'exiting' | 'success' | 'entering';
 
 export default function Features() {
   const [currentStep, setCurrentStep] = useState(0);
-
-  // Form state
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -84,7 +134,7 @@ export default function Features() {
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentStep((prev) => (prev + 1) % workflowSteps.length);
-    }, 3000);
+    }, 3500);
     return () => clearInterval(timer);
   }, []);
 
@@ -98,60 +148,40 @@ export default function Features() {
 
     try {
       await submitResponse({ name, email, message });
-
-      // Trigger exit animation
       setFormState('exiting');
-
-      // After fade-out completes, show success
-      setTimeout(() => {
-        setFormState('success');
-      }, 500);
-    } catch (err) {
+      setTimeout(() => setFormState('success'), 450);
+    } catch {
       setFormState('idle');
-      setError('Something went wrong. Please try again.');
+      setError('Something went wrong sending your message. Please try again.');
     }
   };
 
   const handleReset = () => {
-    // Trigger entering animation for fresh form
     setFormState('entering');
     setName('');
     setEmail('');
     setMessage('');
     setError(null);
-
-    setTimeout(() => {
-      setFormState('idle');
-    }, 50); // tiny tick to kick the CSS transition
+    setTimeout(() => setFormState('idle'), 50);
   };
 
   return (
-    <section id="howwork" className="py-24 px-4 sm:px-6 lg:px-8 relative bg-gradient-to-b from-gray-50 to-white">
-      {/* Background */}
-      <div className="absolute inset-0">
-        <div className="absolute top-1/2 left-1/4 w-64 h-64 bg-blue-500/5 rounded-full blur-3xl"></div>
-        <div className="absolute top-1/4 right-1/4 w-80 h-80 bg-purple-500/5 rounded-full blur-3xl"></div>
-      </div>
-
+    <section
+      id="howwork"
+      className="py-24 px-4 sm:px-6 lg:px-8 relative bg-gradient-to-b from-white to-surface overflow-x-hidden"
+    >
       <div className="max-w-7xl mx-auto relative">
         {/* How It Works Carousel */}
-        <div className="mb-32">
-          <h2 className="text-4xl sm:text-5xl font-bold text-gray-900 mb-4 text-center">
+        <div className="mb-28">
+          <h2 className="text-3xl sm:text-5xl font-bold text-ink mb-3 text-center">
             How It <span className="text-gradient">Works</span>
           </h2>
-          <p className="text-center text-gray-600 mb-16 text-lg">Follow these simple steps to get started</p>
+          <p className="text-center text-muted-ink mb-14 text-base sm:text-lg">
+            Six straightforward steps from setup to actionable insights
+          </p>
 
-          <div className="relative max-w-6xl mx-auto">
-            {/* Progress Bar */}
-            <div className="absolute top-24 left-0 right-0 h-1 bg-gray-200 hidden lg:block">
-              <div
-                className="h-full bg-gradient-to-r from-blue-500 to-blue-700 transition-all duration-500"
-                style={{ width: `${((currentStep + 1) / workflowSteps.length) * 100}%` }}
-              ></div>
-            </div>
-
-            {/* Steps Container */}
-            <div className="relative overflow-hidden">
+          <div className="relative max-w-5xl mx-auto px-6 sm:px-12">
+            <div className="overflow-hidden">
               <div
                 className="flex transition-transform duration-700 ease-in-out"
                 style={{ transform: `translateX(-${currentStep * 100}%)` }}
@@ -160,18 +190,21 @@ export default function Features() {
                   const Icon = item.icon;
                   return (
                     <div key={index} className="w-full flex-shrink-0 px-4">
-                      <div className="max-w-2xl mx-auto text-center">
-                        <div className="relative inline-block mb-8">
-                          <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-blue-700 rounded-3xl blur-2xl opacity-30"></div>
-                          <div className="relative bg-gradient-to-br from-blue-50 to-blue-100 rounded-3xl p-12">
-                            <Icon className="w-24 h-24 text-blue-600 mx-auto" strokeWidth={1.5} />
+                      <div className="max-w-xl mx-auto text-center">
+                        <div className="relative inline-block mb-6">
+                          <div className="bg-gradient-to-br from-indigo-50 to-teal-50 border border-indigo-100 rounded-3xl p-10">
+                            <Icon className="w-16 h-16 text-brand mx-auto" strokeWidth={1.6} />
                           </div>
                         </div>
-                        <div className="inline-flex items-center justify-center w-12 h-12 bg-gradient-to-br from-blue-600 to-blue-800 rounded-full text-white font-bold text-lg mb-6">
+                        <div className="inline-flex items-center justify-center w-10 h-10 bg-gradient-royal-wine rounded-full text-white font-bold text-sm mb-4">
                           {item.step}
                         </div>
-                        <h3 className="text-3xl font-bold text-gray-900 mb-4">{item.title}</h3>
-                        <p className="text-xl text-gray-600 leading-relaxed">{item.description}</p>
+                        <h3 className="text-2xl sm:text-3xl font-bold text-ink mb-2">
+                          {item.title}
+                        </h3>
+                        <p className="text-base sm:text-lg text-muted-ink leading-relaxed">
+                          {item.description}
+                        </p>
                       </div>
                     </div>
                   );
@@ -179,72 +212,71 @@ export default function Features() {
               </div>
             </div>
 
-            {/* Navigation Dots */}
-            <div className="flex justify-center gap-3 mt-12">
+            <div className="flex justify-center gap-2.5 mt-10">
               {workflowSteps.map((_, index) => (
                 <button
                   key={index}
                   onClick={() => setCurrentStep(index)}
                   className={`transition-all duration-300 rounded-full ${
                     index === currentStep
-                      ? 'w-12 h-3 bg-gradient-to-r from-blue-600 to-blue-800'
-                      : 'w-3 h-3 bg-gray-300 hover:bg-gray-400'
+                      ? 'w-10 h-2.5 bg-gradient-royal-wine'
+                      : 'w-2.5 h-2.5 bg-slate-300 hover:bg-slate-400'
                   }`}
                   aria-label={`Go to step ${index + 1}`}
-                ></button>
+                />
               ))}
             </div>
 
             <button
-              onClick={() => setCurrentStep((prev) => (prev - 1 + workflowSteps.length) % workflowSteps.length)}
-              className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 lg:-translate-x-12 w-12 h-12 bg-white rounded-full shadow-lg flex items-center justify-center hover:shadow-xl transition-all duration-300 hover:scale-110"
+              onClick={() =>
+                setCurrentStep(
+                  (prev) => (prev - 1 + workflowSteps.length) % workflowSteps.length
+                )
+              }
+              className="absolute left-0 top-1/2 -translate-y-1/2 w-10 h-10 bg-white border border-slate-200 rounded-full shadow-md flex items-center justify-center hover:border-brand transition-colors"
               aria-label="Previous step"
             >
-              <svg className="w-6 h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
+              <ChevronLeft className="w-5 h-5 text-ink" />
             </button>
             <button
               onClick={() => setCurrentStep((prev) => (prev + 1) % workflowSteps.length)}
-              className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 lg:translate-x-12 w-12 h-12 bg-white rounded-full shadow-lg flex items-center justify-center hover:shadow-xl transition-all duration-300 hover:scale-110"
+              className="absolute right-0 top-1/2 -translate-y-1/2 w-10 h-10 bg-white border border-slate-200 rounded-full shadow-md flex items-center justify-center hover:border-brand transition-colors"
               aria-label="Next step"
             >
-              <svg className="w-6 h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
+              <ChevronRight className="w-5 h-5 text-ink" />
             </button>
           </div>
         </div>
 
         {/* Features Grid */}
-        <div className="mb-20" id="features">
-          <div className="text-center mb-16">
-            <h3 className="text-4xl font-bold text-gray-900 mb-4">
+        <div className="mb-24" id="features">
+          <div className="text-center mb-14">
+            <h3 className="text-3xl sm:text-4xl font-bold text-ink mb-3">
               Everything You Need for{' '}
-              <span className="text-gradient bg-clip-text text-transparent">Better Meetings</span>
+              <span className="text-gradient">Better Meetings</span>
             </h3>
-            <p className="text-gray-600 text-lg max-w-2xl mx-auto">
-              Comprehensive post-meeting analytics and actionable insights delivered after every session
+            <p className="text-muted-ink text-base sm:text-lg max-w-2xl mx-auto">
+              Comprehensive real-time analytics and post-meeting reporting built for modern teams
             </p>
           </div>
 
-          <div className="max-w-7xl mx-auto grid md:grid-cols-2 gap-8">
+          <div className="grid md:grid-cols-2 gap-6">
             {features.map((feature, index) => {
               const Icon = feature.icon;
               return (
                 <div
                   key={index}
-                  className="relative bg-white rounded-2xl p-8 border border-gray-100 shadow-lg"
+                  className="bg-white rounded-2xl p-7 border border-slate-200/80 card-shadow hover:card-shadow-hover transition-all"
                 >
-                  <div className="flex items-start gap-6">
-                    <div className="flex-shrink-0">
-                      <div className="w-14 h-14 rounded-xl bg-royal-blue flex items-center justify-center shadow-lg">
-                        <Icon className="w-7 h-7 text-white" strokeWidth={2} />
-                      </div>
+                  <div className="flex items-start gap-5">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-royal-wine flex items-center justify-center shrink-0 shadow-sm">
+                      <Icon className="w-6 h-6 text-white" strokeWidth={2} />
                     </div>
-                    <div className="flex-1">
-                      <h4 className="text-xl font-bold text-gray-900 mb-3">{feature.title}</h4>
-                      <p className="text-gray-600 leading-relaxed">{feature.description}</p>
+                    <div>
+                      <h4 className="text-lg font-bold text-ink mb-1.5">{feature.title}</h4>
+                      <p className="text-sm sm:text-base text-muted-ink leading-relaxed">
+                        {feature.description}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -255,46 +287,41 @@ export default function Features() {
 
         {/* Contact CTA */}
         <div className="text-center" id="contact">
-          <div className="relative bg-royal-blue rounded-3xl p-12 lg:p-16 shadow-2xl max-w-4xl mx-auto overflow-hidden group">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-700"></div>
-            <div className="absolute bottom-0 left-0 w-80 h-80 bg-white/5 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-700"></div>
+          <div className="relative bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-8 sm:p-14 shadow-2xl max-w-4xl mx-auto overflow-hidden">
+            <div className="absolute top-0 right-0 w-72 h-72 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute bottom-0 left-0 w-72 h-72 bg-teal-500/15 rounded-full blur-3xl pointer-events-none" />
 
             <div className="relative z-10">
-              <h3 className="text-4xl font-bold text-white mb-4 drop-shadow-lg">
-                Let us Transform Your Meetings Together
+              <h3 className="text-3xl sm:text-4xl font-bold text-white mb-3">
+                Let&apos;s Transform Your Meetings Together
               </h3>
-              <p className="text-lg text-white/90 mb-10 max-w-2xl mx-auto leading-relaxed">
-                Have questions? Want a demo? Our team is ready to help you get started.
+              <p className="text-base sm:text-lg text-slate-300 mb-9 max-w-2xl mx-auto">
+                Have questions or want to share feedback? Send us a message below.
               </p>
 
-              {/* Form / Success panel — fixed min-height to avoid layout jump */}
-              <div className="max-w-xl mx-auto" style={{ minHeight: '340px' }}>
-
-                {/* ── FORM (idle | submitting | exiting | entering) ── */}
+              <div className="max-w-xl mx-auto relative" style={{ minHeight: '340px' }}>
                 <div
-                  className="backdrop-blur-md rounded-2xl p-8 border border-white/20 transition-all duration-500"
+                  className="bg-white/10 backdrop-blur-md rounded-2xl p-6 sm:p-8 border border-white/15 transition-all duration-500"
                   style={{
                     opacity: formState === 'exiting' || formState === 'success' ? 0 : 1,
                     transform:
                       formState === 'exiting' || formState === 'success'
-                        ? 'translateY(-16px) scale(0.97)'
-                        : formState === 'entering'
-                        ? 'translateY(16px) scale(0.97)'
+                        ? 'translateY(-12px) scale(0.98)'
                         : 'translateY(0) scale(1)',
                     pointerEvents: formState === 'success' ? 'none' : 'auto',
                     position: formState === 'success' ? 'absolute' : 'relative',
-                    width: formState === 'success' ? '100%' : undefined,
-                    left: formState === 'success' ? 0 : undefined,
+                    width: '100%',
+                    left: 0,
                   }}
                 >
-                  <div className="grid gap-4">
+                  <div className="grid gap-3.5">
                     <input
                       type="text"
                       placeholder="Your Name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       disabled={formState === 'submitting'}
-                      className="w-full px-6 py-4 rounded-xl bg-white/95 text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-white/50 transition-all duration-200 disabled:opacity-60"
+                      className="w-full px-4 py-3.5 rounded-xl bg-white text-ink placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                     />
                     <input
                       type="email"
@@ -302,7 +329,7 @@ export default function Features() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       disabled={formState === 'submitting'}
-                      className="w-full px-6 py-4 rounded-xl bg-white/95 text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-white/50 transition-all duration-200 disabled:opacity-60"
+                      className="w-full px-4 py-3.5 rounded-xl bg-white text-ink placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                     />
                     <textarea
                       placeholder="Tell us about your requirements..."
@@ -310,97 +337,52 @@ export default function Features() {
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       disabled={formState === 'submitting'}
-                      className="w-full px-6 py-4 rounded-xl bg-white/95 text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-white/50 transition-all duration-200 resize-none disabled:opacity-60"
+                      className="w-full px-4 py-3.5 rounded-xl bg-white text-ink placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"
                     />
 
-                    {error && (
-                      <p className="text-red-200 text-sm text-left -mt-1 pl-1">{error}</p>
-                    )}
+                    {error && <p className="text-rose-300 text-sm text-left">{error}</p>}
 
                     <button
                       onClick={handleSubmit}
                       disabled={formState === 'submitting'}
-                      className="w-full bg-black text-white px-8 py-5 rounded-xl font-bold text-lg transition-all duration-300 transform hover:scale-105 shadow-2xl hover:shadow-blue-500/50 relative overflow-hidden group/btn disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center justify-center gap-3"
+                      className="w-full bg-gradient-royal-wine hover:opacity-95 text-white px-6 py-4 rounded-xl font-semibold text-base shadow-lg transition-opacity disabled:opacity-60 flex items-center justify-center gap-2"
                     >
-                      {formState === 'submitting' ? (
-                        <>
-                          <svg
-                            className="w-5 h-5 animate-spin"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                          >
-                            <circle
-                              className="opacity-25"
-                              cx="12"
-                              cy="12"
-                              r="10"
-                              stroke="currentColor"
-                              strokeWidth="4"
-                            />
-                            <path
-                              className="opacity-75"
-                              fill="currentColor"
-                              d="M4 12a8 8 0 018-8v4l3-3-3-3V4a10 10 0 100 20v-4l-3 3 3 3v-4a8 8 0 01-8-8z"
-                            />
-                          </svg>
-                          <span className="relative z-10">Sending…</span>
-                        </>
-                      ) : (
-                        <>
-                          <Send className="w-5 h-5" />
-                          <span className="relative z-10">Send Message</span>
-                        </>
-                      )}
-                      <div className="absolute inset-0 bg-gradient-to-r from-blue-700/20 to-blue-900/20 opacity-0 group-hover/btn:opacity-100 transition-opacity duration-300"></div>
+                      <Send className="w-4 h-4" />
+                      <span>{formState === 'submitting' ? 'Sending...' : 'Send Message'}</span>
                     </button>
                   </div>
                 </div>
 
-                {/* ── SUCCESS STATE ── */}
                 <div
-                  className="flex flex-col items-center justify-center gap-6 transition-all duration-500"
+                  className="flex flex-col items-center justify-center gap-5 py-8 transition-all duration-500"
                   style={{
                     opacity: formState === 'success' ? 1 : 0,
-                    transform: formState === 'success' ? 'translateY(0) scale(1)' : 'translateY(20px) scale(0.96)',
+                    transform:
+                      formState === 'success' ? 'translateY(0)' : 'translateY(16px)',
                     pointerEvents: formState === 'success' ? 'auto' : 'none',
                     position: formState === 'success' ? 'relative' : 'absolute',
                     width: '100%',
-                    transitionDelay: formState === 'success' ? '200ms' : '0ms',
+                    left: 0,
+                    top: 0,
                   }}
                 >
-                  {/* Animated check circle */}
-                  <div className="relative">
-                    <div className="absolute inset-0 bg-green-400/30 rounded-full blur-2xl scale-150"></div>
-                    <div className="relative w-24 h-24 bg-white/15 border-2 border-white/30 rounded-full flex items-center justify-center backdrop-blur-sm">
-                      <CheckCircle2
-                        className="w-12 h-12 text-green-300"
-                        strokeWidth={1.5}
-                        style={{
-                          filter: 'drop-shadow(0 0 8px rgba(134,239,172,0.6))',
-                        }}
-                      />
-                    </div>
+                  <div className="w-20 h-20 bg-teal-500/20 border border-teal-400/40 rounded-full flex items-center justify-center">
+                    <CheckCircle2 className="w-10 h-10 text-teal-300" />
                   </div>
-
-                  <div className="text-center">
-                    <h4 className="text-2xl font-bold text-white mb-2">Message Sent!</h4>
-                    <p className="text-white/80 text-base leading-relaxed max-w-sm">
-                      Thanks for reaching out. Our team will get back to you shortly.
+                  <div>
+                    <h4 className="text-2xl font-bold text-white mb-1.5">Message Sent!</h4>
+                    <p className="text-slate-300 text-sm max-w-sm">
+                      Thanks for reaching out. We&apos;ll get back to you shortly.
                     </p>
                   </div>
-
-                  {/* Submit another response */}
                   <button
                     onClick={handleReset}
-                    className="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-white/30 bg-white/10 text-white/90 text-sm font-medium hover:bg-white/20 hover:text-white transition-all duration-200 backdrop-blur-sm"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/25 bg-white/10 text-white text-sm font-medium hover:bg-white/20 transition-colors"
                   >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
-                    Submit another response
+                    <RotateCcw className="w-4 h-4" />
+                    Send another message
                   </button>
                 </div>
-
               </div>
             </div>
           </div>

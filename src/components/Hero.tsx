@@ -1,130 +1,126 @@
 'use client';
 
-import { ArrowRight, Play, Users, ChartBar as BarChart3, FileText, LogIn } from 'lucide-react';
+import {
+  ArrowRight,
+  Users,
+  BarChart3,
+  FileText,
+  LogIn,
+  Mic,
+  Video,
+  PhoneOff,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useAuth } from  '../app/context/AuthContext';
-
+import { useAuth } from '../app/context/AuthContext';
+import { useRouter } from 'next/navigation';
 
 export default function Hero() {
   const { isLoggedIn } = useAuth();
+  const router = useRouter();
+
   return (
-    <section className="relative pt-24 pb-16 px-4 sm:px-6 lg:px-8 overflow-hidden">
-      {/* Background Elements */}
-      <div className="absolute inset-0 bg-gradient-to-br from-alice-white to-white">
-        <div className="absolute top-20 left-10 w-72 h-72 bg-royal-blue/10 rounded-full blur-3xl"></div>
-        <div className="absolute bottom-20 right-10 w-96 h-96 bg-deep-wine/10 rounded-full blur-3xl"></div>
-      </div>
+    <section className="relative pt-28 pb-20 px-4 sm:px-6 lg:px-8 overflow-hidden bg-gradient-to-b from-surface to-white">
+      <div className="absolute top-20 left-10 w-80 h-80 bg-brand/8 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute bottom-10 right-10 w-96 h-96 bg-accent-teal/8 rounded-full blur-3xl pointer-events-none" />
 
       <div className="max-w-7xl mx-auto relative">
         <div className="grid lg:grid-cols-2 gap-12 items-center">
-          {/* Left Content */}
-          <div className="text-center lg:text-left space-y-8">
+          <div className="text-center lg:text-left space-y-7">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-soft border border-indigo-200/70 text-brand text-xs font-semibold">
+              <span className="w-2 h-2 rounded-full bg-accent-teal animate-pulse" />
+              AI-Powered Meeting Engagement Analytics
+            </div>
+
             <div className="space-y-4">
-              <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold text-rich-black leading-tight">
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-ink leading-tight tracking-tight">
                 Meet Smarter with{' '}
                 <span className="text-gradient">SmartMeet</span>
               </h1>
-              <p className="text-xl sm:text-2xl text-onyx-gray/80 max-w-2xl leading-relaxed">
-                Track real engagement, not just attendance. Get automated insights that help you run better meetings.
+              <p className="text-lg sm:text-xl text-muted-ink max-w-2xl mx-auto lg:mx-0 leading-relaxed">
+                Track real engagement, not just attendance. Get automated gaze, posture, and participation insights after every session.
               </p>
             </div>
 
-            {/* CTA Buttons */}
             <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
-              <Button 
-                className="bg-royal-blue hover:bg-deep-wine text-white px-8 py-4 rounded-xl font-semibold text-lg transition-all duration-200 transform hover:scale-105 shadow-lg hover:shadow-xl group"
-                onClick={() => isLoggedIn ? window.location.href = '/main' : window.location.href = '/auth'}
+              <Button
+                className="bg-gradient-royal-wine hover:opacity-95 text-white px-7 h-12 rounded-xl font-semibold text-base shadow-lg shadow-indigo-600/20 group"
+                onClick={() => router.push(isLoggedIn ? '/main' : '/auth')}
               >
-                Start Collaboration
-                <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                {isLoggedIn ? 'Open Workspace' : 'Start Collaborating'}
+                <ArrowRight className="ml-2 w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </Button>
-             { !isLoggedIn &&( <Button 
-                variant="outline" 
-                onClick={() => window.location.href = '/auth'}
-                className="border-2 border-deep-wine text-deep-wine hover:bg-deep-wine hover:text-white px-8 py-4 rounded-xl font-semibold text-lg transition-all duration-200 transform hover:scale-105"
-              >
-                <LogIn className="mr-2 w-5 h-5" />
-                Login
-              </Button>)}
+              {!isLoggedIn && (
+                <Button
+                  variant="outline"
+                  onClick={() => router.push('/auth')}
+                  className="border-slate-300 text-ink hover:border-brand hover:text-brand px-7 h-12 rounded-xl font-semibold text-base"
+                >
+                  <LogIn className="mr-2 w-4 h-4" />
+                  Sign In
+                </Button>
+              )}
             </div>
-
-            {/* Stats */}
-            {/* <div className="grid grid-cols-3 gap-8 pt-8">
-              <div className="text-center lg:text-left">
-                <div className="text-3xl font-bold text-royal-blue">10K+</div>
-                <div className="text-sm text-onyx-gray/60">Active Users</div>
-              </div>
-              <div className="text-center lg:text-left">
-                <div className="text-3xl font-bold text-royal-blue">500K+</div>
-                <div className="text-sm text-onyx-gray/60">Meetings Hosted</div>
-              </div>
-              <div className="text-center lg:text-left">
-                <div className="text-3xl font-bold text-royal-blue">98%</div>
-                <div className="text-sm text-onyx-gray/60">Satisfaction</div>
-              </div>
-            </div> */}
           </div>
 
-          {/* Right Content - Mock Video Interface */}
+          {/* Mock Video Interface */}
           <div className="relative">
-            <div className="bg-white rounded-3xl shadow-2xl p-6 card-shadow-hover">
-              {/* Mock Video Grid */}
-              <div className="grid grid-cols-2 gap-4 mb-6">
-                <div className="aspect-video bg-gradient-to-br from-royal-blue/20 to-deep-wine/20 rounded-2xl flex items-center justify-center relative overflow-hidden">
-                  <div className="w-16 h-16 bg-royal-blue rounded-full flex items-center justify-center animate-pulse-glow">
-                    <Users className="w-8 h-8 text-white" />
+            <div className="bg-white rounded-3xl p-6 card-shadow border border-slate-200/80">
+              <div className="grid grid-cols-2 gap-4 mb-5">
+                <div className="aspect-video bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-2xl flex items-center justify-center relative overflow-hidden">
+                  <div className="w-14 h-14 bg-brand rounded-full flex items-center justify-center animate-pulse-glow">
+                    <Users className="w-7 h-7 text-white" />
                   </div>
-                  <div className="absolute bottom-3 left-3 bg-white/90 px-3 py-1 rounded-lg text-sm font-medium text-rich-black">
+                  <div className="absolute bottom-2.5 left-2.5 bg-slate-950/75 backdrop-blur-sm px-2.5 py-1 rounded-lg text-xs font-medium text-white">
                     Ayesha
                   </div>
                 </div>
-                <div className="aspect-video bg-gradient-to-br from-deep-wine/20 to-royal-blue/20 rounded-2xl flex items-center justify-center relative overflow-hidden">
-                  <div className="w-16 h-16 bg-deep-wine rounded-full flex items-center justify-center">
-                    <Users className="w-8 h-8 text-white" />
+                <div className="aspect-video bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 rounded-2xl flex items-center justify-center relative overflow-hidden">
+                  <div className="w-14 h-14 bg-accent-teal rounded-full flex items-center justify-center">
+                    <Users className="w-7 h-7 text-white" />
                   </div>
-                  <div className="absolute bottom-3 left-3 bg-white/90 px-3 py-1 rounded-lg text-sm font-medium text-rich-black">
+                  <div className="absolute bottom-2.5 left-2.5 bg-slate-950/75 backdrop-blur-sm px-2.5 py-1 rounded-lg text-xs font-medium text-white">
                     Ali
                   </div>
                 </div>
               </div>
 
-              {/* Mock Controls */}
-              <div className="flex justify-center space-x-4 mb-6">
-                <div className="w-12 h-12 bg-royal-blue rounded-full flex items-center justify-center">
-                  <div className="w-6 h-6 bg-white rounded"></div>
+              <div className="flex justify-center space-x-3 mb-5">
+                <div className="w-11 h-11 bg-brand rounded-full flex items-center justify-center text-white shadow-sm">
+                  <Mic className="w-5 h-5" />
                 </div>
-                <div className="w-12 h-12 bg-alice-white rounded-full flex items-center justify-center border-2 border-onyx-gray/20">
-                  <div className="w-6 h-6 bg-onyx-gray/40 rounded"></div>
+                <div className="w-11 h-11 bg-slate-100 rounded-full flex items-center justify-center border border-slate-200 text-ink">
+                  <Video className="w-5 h-5" />
                 </div>
-                <div className="w-12 h-12 bg-alice-white rounded-full flex items-center justify-center border-2 border-onyx-gray/20">
-                  <div className="w-6 h-6 bg-onyx-gray/40 rounded"></div>
+                <div className="w-11 h-11 bg-rose-500 rounded-full flex items-center justify-center text-white shadow-sm">
+                  <PhoneOff className="w-5 h-5" />
                 </div>
               </div>
 
-              {/* Mock Engagement Panel */}
-              <div className="bg-alice-white rounded-2xl p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-sm font-semibold text-rich-black">Live Engagement</span>
-                  <BarChart3 className="w-4 h-4 text-royal-blue" />
+              <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200/80">
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="text-sm font-semibold text-ink">Live Engagement</span>
+                  <BarChart3 className="w-4 h-4 text-brand" />
                 </div>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-onyx-gray">Attention Level</span>
-                    <span className="font-semibold text-royal-blue">94%</span>
+                    <span className="text-muted-ink">Attention Level</span>
+                    <span className="font-semibold text-brand">94%</span>
                   </div>
-                  <div className="w-full bg-white rounded-full h-2">
-                    <div className="bg-gradient-royal-wine h-2 rounded-full w-[94%]"></div>
+                  <div className="w-full bg-slate-200 rounded-full h-2">
+                    <div className="bg-gradient-royal-wine h-2 rounded-full w-[94%]" />
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Floating Elements */}
-            <div className="absolute -top-4 -right-4 bg-white rounded-2xl p-4 shadow-xl animate-float">
-              <FileText className="w-6 h-6 text-deep-wine" />
+            <div className="hidden sm:flex absolute -top-4 -right-4 bg-white rounded-2xl p-3.5 card-shadow border border-slate-200 animate-float">
+              <FileText className="w-6 h-6 text-accent-teal" />
             </div>
-            <div className="absolute -bottom-4 -left-4 bg-white rounded-2xl p-4 shadow-xl animate-float" style={{ animationDelay: '1s' }}>
-              <BarChart3 className="w-6 h-6 text-royal-blue" />
+            <div
+              className="hidden sm:flex absolute -bottom-4 -left-4 bg-white rounded-2xl p-3.5 card-shadow border border-slate-200 animate-float"
+              style={{ animationDelay: '1.2s' }}
+            >
+              <BarChart3 className="w-6 h-6 text-brand" />
             </div>
           </div>
         </div>

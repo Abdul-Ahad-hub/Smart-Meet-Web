@@ -1,114 +1,48 @@
-# Smart Meet – An Online Meeting Platform with Engagement Tracking and Automated Reports
+# SmartMeet Web (`Smart-Meet-Web`)
 
-# Project Description
+Frontend web application for **SmartMeet** — an intelligent video conferencing platform featuring live gaze & posture tracking (**MediaPipe FaceMesh**), real-time **Stream Video & Chat**, organization management, and detailed post-meeting engagement reports.
 
-Smart Meet is an online meeting platform that helps hosts understand how engaged participants are during virtual meetings.
-It uses computer vision techniques such as head pose and gaze tracking to monitor attentiveness in real time. At the end of each session, the system generates automated reports showing individual participation and overall meeting productivity, allowing hosts to evaluate meeting effectiveness objectively.
+## Project Background
 
-## Features Implemented 
+This project originally began as a university Final Year Project (FYP), with the original repositories hosted at:
+- **Original FYP Frontend:** https://github.com/BSEF22M020/Front
+- **Original FYP Backend:** https://github.com/BSEF22M020/Backend
 
-The following features are fully implemented in the current MVP:
+Now that university is complete, this repository is the **actively enhanced and maintained continuation** by the primary developer (**[Abdul-Ahad-hub](https://github.com/Abdul-Ahad-hub)**), featuring a refreshed Indigo + Teal + Slate UI, React 19 / Next.js 15 Stream SDK lifecycle fixes, unified MediaPipe engagement pipeline, and accurate CSV/PDF reporting.
 
-## Core Platform Features
+## Tech Stack
 
-* User authentication (Sign Up / Login)
-* Host role with ability to create organizations
-* Host can add participants to organizations and meetings
-* Meeting scheduling and listing for hosts
-* Real-time meeting controls:
-    * Join / Leave meeting
-    * Microphone on/off
-    * Audio mute/unmute
-    * In-meeting chat
-    * Screen sharing
-      
-### Reports & Analytics
+- **Framework:** Next.js 15 (App Router) + React 19 + TypeScript
+- **Styling:** Tailwind CSS
+- **Video & Chat:** `@stream-io/video-react-sdk`, `stream-chat-react`
+- **Engagement Analytics:** `@mediapipe/face_mesh`
 
-* Participant-level attentiveness analysis
- 
-## Technologies Used
+## Getting Started
 
-### Frontend
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
 
-* Next.js
-* Tailwind CSS
+2. **Configure environment variables:**
+   Copy `.env.example` to `.env.local` and fill in your values:
+   ```bash
+   cp .env.example .env.local
+   ```
 
-### Backend
+3. **Run in development or production:**
+   ```bash
+   # Development
+   npm run dev
 
-* Node.js
-* Express.js
-* REST APIs (for create/update/delete operations)
-* GraphQL (for data retrieval)
+   # Production build
+   npm run build
+   npm start
+   ```
 
-### Database
+## Environment Variables
 
-* PostgreSQL
-* Prisma ORM
-
-## Setup Instructions
-
-### Prerequisites
-
-* Node.js (v18 or above recommended)
-* npm
-* PostgreSQL
-
-### Backend Setup
-
-```termina(run these commands on terminal)
-# First go to backend directory
-npm install
-
-# Generate Prisma client to develop the environment for prisma to run
-npx prisma generate
-
-# Run database migrations to apply all one by one
-npx prisma migrate dev
-
-# Start backend server
-npm run dev
-```
-
-### Frontend Setup
-
-```terminal(run these commands on terminal)
-# Navigate to frontend directory
-npm install
-
-# Start frontend development server
-npm run dev
-```
-
-### Environment Variables
-
-A `.env` file is required for both frontend and backend. It typically includes:
-
-. Database connection string
-. Authentication secrets
-
-## Repository Structure & Branching
-
-### Main Branches
-
-* `master` – Production-ready code
-* `develop` – Stable development branch
-
-### Feature & Supporting Branches 
-
-* `feature/ui`
-* `cv`
-* `Smart-Meet-Server-only`
-* `Backend`
-* `server`
-* `integration_b`
-
-All Sprint 1 features were developed in feature-specific branches and merged into `develop` and `master` after integration.
-
-## TODOs
-
-The following items are planned for future sprints:
-
-* Cross platform video transfer
-* post meeting engagement reports
-* Real-time warnings when participant attentiveness drops below a threshold
-* Attendance calculation based on attention metrics
+| Variable | Description |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | Base URL of the `Smart-Meet-API` backend (defaults to `http://localhost:4000`) |
+| `NEXT_PUBLIC_STREAM_KEY` | Stream Video/Chat public API key |

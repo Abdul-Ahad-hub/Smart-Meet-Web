@@ -1,16 +1,34 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Video, Plus, Users, FileText, Calendar, Clock, Loader2, Settings, LogOut, Search, Bell, ArrowUpRight, Building2, UserPlus, Menu, X } from 'lucide-react';
+import {
+  Video,
+  Plus,
+  Users,
+  Calendar,
+  Clock,
+  Loader2,
+  LogOut,
+  Search,
+  Building2,
+  UserPlus,
+  Menu,
+  X,
+  AlertCircle,
+  Radio,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import axios from "axios";
-import { useRouter } from "next/navigation";
+import axios from 'axios';
+import { useRouter } from 'next/navigation';
 import Loader from '@/components/ui/loader';
 import { API_PREFIX } from '@/constants/api';
+import { useAuth } from '../context/AuthContext';
+import { parseTimestamp } from '@/lib/engagement';
 
 interface Meeting {
   id: string;
   name: string;
+  organizationId: number;
   startTime: string;
   meetingDuration: number;
 }
@@ -39,98 +57,134 @@ interface UserData {
   ownedOrganizations: Organization[];
 }
 
-export default function Dashboard() {
+export default function MainHub() {
   const router = useRouter();
+  const { logout } = useAuth();
 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [data, setData] = useState<UserData | null>(null);
-  const [memberOrganizations, setMemberOrganizations] = useState<MemberOrganization[] | null>(null);
-  const [ownOrganizations, setOwnOrganizations] = useState<Organization[] | null>(null);
-  const [loading, setloading] = useState(true);
-  const [upcoming, setupcoming] = useState<Meeting[]>([]);
-  const [runing, setRunningMeetings] = useState<Meeting[]>([]);
+  const [memberOrganizations, setMemberOrganizations] = useState<MemberOrganization[]>([]);
+  const [ownOrganizations, setOwnOrganizations] = useState<Organization[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
+  const [upcoming, setUpcoming] = useState<Meeting[]>([]);
+  const [running, setRunning] = useState<Meeting[]>([]);
   const [buttonLoading, setButtonLoading] = useState<number | null>(null);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      const now = Date.now();
-      const twoHoursAgo = now - 2 * 60 * 60 * 1000;
-      const query = `{ getUserbyId { id name email ImagePath member { organization { id name totalParticipants createAt ownerId meeting(time: "${twoHoursAgo}", limit: 2){id name startTime meetingDuration} } } ownedOrganizations { id name totalParticipants createAt ownerId meeting(time: "${twoHoursAgo}", limit: 2){id name startTime meetingDuration} } }}`;
+  const loadHub = async () => {
+    setLoading(true);
+    setFetchError('');
+    const token = localStorage.getItem('token');
+    if (!token) {
+      router.push('/auth');
+      return;
+    }
 
-      try {
-        const result = await axios.post(
-          `${API_PREFIX}/graphql`,
-          { 'query': query },
-          {
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${localStorage.getItem("token")}`,
+    const twoHoursAgo = Date.now() - 2 * 60 * 60 * 1000;
+    const query = `{
+      getUserbyId {
+        id name email ImagePath
+        member {
+          organization {
+            id name totalParticipants createAt ownerId
+            meeting(time: "${twoHoursAgo}", limit: 4) {
+              id name organizationId startTime meetingDuration
             }
           }
-        );
-
-        setData(result.data.data.getUserbyId);
-        setloading(false);
-        let meet: Meeting[] = [];
-        const upcomingMeetings: Meeting[] = [];
-        const runningMeetings: Meeting[] = [];
-
-        if (result.data.data.getUserbyId.member?.length > 0) {
-          meet = result.data.data.getUserbyId.member.flatMap((org: MemberOrganization) => org.organization.meeting);
-          setMemberOrganizations(result.data.data.getUserbyId.member);
         }
-
-        if (result.data.data.getUserbyId.ownedOrganizations?.length > 0) {
-          meet = meet.concat(result.data.data.getUserbyId.ownedOrganizations.flatMap((org: Organization) => org.meeting));
-          setOwnOrganizations(result.data.data.getUserbyId.ownedOrganizations);
+        ownedOrganizations {
+          id name totalParticipants createAt ownerId
+          meeting(time: "${twoHoursAgo}", limit: 4) {
+            id name organizationId startTime meetingDuration
+          }
         }
-
-        meet.forEach(item => {
-          const meetingStart = new Date(Number(item.startTime));
-          const meetingEnd = new Date(meetingStart.getTime() + Number(item.meetingDuration) * 60000);
-          const now = new Date();
-          if (now >= meetingStart && now <= meetingEnd) runningMeetings.push(item);
-          else if (now < meetingStart) upcomingMeetings.push(item);
-        });
-
-        upcomingMeetings.sort((a, b) => Number(a.startTime) - Number(b.startTime));
-        setupcoming(upcomingMeetings);
-        setRunningMeetings(runningMeetings);
-      } catch (error) {
-        console.error('[Error]: ', error instanceof Error ? error.message : 'Unknown error');
       }
-    };
+    }`;
 
-    fetchData();
+    try {
+      const result = await axios.post(
+        `${API_PREFIX}/graphql`,
+        { query },
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const user = result.data?.data?.getUserbyId;
+      if (!user) {
+        setFetchError('Session expired. Please sign in again.');
+        return;
+      }
+
+      setData(user);
+      const members = user.member ?? [];
+      const owned = user.ownedOrganizations ?? [];
+      setMemberOrganizations(members);
+      setOwnOrganizations(owned);
+
+      const allMeetings: Meeting[] = [
+        ...members.flatMap((m: MemberOrganization) => m.organization?.meeting ?? []),
+        ...owned.flatMap((o: Organization) => o.meeting ?? []),
+      ];
+
+      const upcomingMeetings: Meeting[] = [];
+      const runningMeetings: Meeting[] = [];
+      const nowMs = Date.now();
+
+      allMeetings.forEach((item) => {
+        const startMs = parseTimestamp(item.startTime);
+        if (Number.isNaN(startMs)) return;
+        const endMs = startMs + Number(item.meetingDuration) * 60000;
+        if (nowMs >= startMs && nowMs <= endMs) runningMeetings.push(item);
+        else if (nowMs < startMs) upcomingMeetings.push(item);
+      });
+
+      upcomingMeetings.sort(
+        (a, b) => parseTimestamp(a.startTime) - parseTimestamp(b.startTime)
+      );
+      setUpcoming(upcomingMeetings);
+      setRunning(runningMeetings);
+    } catch (err) {
+      if (axios.isAxiosError(err) && err.response?.status === 401) {
+        logout();
+        router.push('/auth');
+        return;
+      }
+      setFetchError('Unable to load organizations. Please check your connection.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadHub();
   }, []);
 
-  if (loading) {
-    return (
-      <div className='w-screen h-screen flex justify-center items-center'>
-        <Loader />
-      </div>
-    );
-  }
+  const handleLogout = () => {
+    logout();
+    router.push('/auth');
+  };
 
-  const handleViewMeeting = (userId: number, orgId: number) => {
+  const handleViewOrganization = (userId: number, orgId: number) => {
     setButtonLoading(orgId);
     router.push(`/dashboard?userId=${userId}&organizationId=${orgId}`);
   };
 
-  const hasNoOrganizations =
-    (!ownOrganizations || ownOrganizations.length === 0) &&
-    (!memberOrganizations || memberOrganizations.length === 0);
-
   function formatMeetingTime(meetingTime: string | number | Date): string {
-    const date = new Date(Number(meetingTime));
-    if (isNaN(date.getTime())) return "Invalid Date";
+    const ms = parseTimestamp(meetingTime);
+    const date = new Date(ms);
+    if (Number.isNaN(date.getTime())) return 'Invalid Date';
 
     const now = new Date();
     const tomorrow = new Date(now);
     tomorrow.setDate(now.getDate() + 1);
-    const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-    const pad = (n: number) => n.toString().padStart(2, "0");
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const pad = (n: number) => n.toString().padStart(2, '0');
     const timeStr = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 
     if (date.toDateString() === now.toDateString()) return `Today at ${timeStr}`;
@@ -145,146 +199,185 @@ export default function Dashboard() {
     return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${timeStr}`;
   }
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-alice-white to-white">
-      {/* Background decorations */}
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-        <div className="absolute top-20 left-20 w-96 h-96 bg-royal-blue/3 rounded-full blur-3xl animate-float"></div>
-        <div className="absolute bottom-40 right-20 w-80 h-80 bg-deep-wine/3 rounded-full blur-3xl animate-float" style={{ animationDelay: '2s' }}></div>
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-surface flex justify-center items-center">
+        <Loader label="Loading your workspace..." />
       </div>
+    );
+  }
+
+  if (fetchError) {
+    return (
+      <div className="min-h-screen bg-surface flex items-center justify-center px-4">
+        <div className="max-w-md w-full bg-white rounded-3xl p-8 card-shadow border border-slate-200 text-center">
+          <div className="w-14 h-14 bg-rose-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <AlertCircle className="w-7 h-7 text-rose-600" />
+          </div>
+          <h2 className="text-xl font-bold text-ink mb-2">Could Not Load Hub</h2>
+          <p className="text-sm text-muted-ink mb-6">{fetchError}</p>
+          <div className="flex gap-3">
+            <Button variant="outline" onClick={handleLogout} className="flex-1 rounded-xl">
+              Sign In Again
+            </Button>
+            <Button onClick={loadHub} className="flex-1 bg-brand hover:bg-brand-hover text-white rounded-xl">
+              Retry
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredOwn = ownOrganizations.filter((o) =>
+    o.name.toLowerCase().includes(normalizedQuery)
+  );
+  const filteredMember = memberOrganizations.filter((m) =>
+    m.organization.name.toLowerCase().includes(normalizedQuery)
+  );
+  const hasNoOrganizations =
+    ownOrganizations.length === 0 && memberOrganizations.length === 0;
+
+  return (
+    <div className="min-h-screen bg-surface relative overflow-hidden">
+      <div className="absolute top-20 left-20 w-96 h-96 bg-brand/5 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute bottom-40 right-20 w-80 h-80 bg-accent-teal/5 rounded-full blur-3xl pointer-events-none" />
 
       {/* Navbar */}
-      <nav className="bg-white/80 backdrop-blur-xl shadow-sm border-b border-alice-white/50 sticky top-0 z-50">
+      <nav className="bg-white/90 backdrop-blur-xl border-b border-slate-200/80 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
-            {/* Logo */}
-            <div className="flex items-center space-x-3 flex-shrink-0">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 bg-gradient-royal-wine rounded-xl flex items-center justify-center">
-                <Video className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
+            <div
+              className="flex items-center space-x-3 flex-shrink-0 cursor-pointer"
+              onClick={() => router.push('/')}
+            >
+              <div className="w-9 h-9 bg-gradient-royal-wine rounded-xl flex items-center justify-center shadow-sm">
+                <Video className="w-5 h-5 text-white" />
               </div>
-              <span className="text-xl sm:text-2xl font-bold text-rich-black">
+              <span className="text-xl font-bold text-ink">
                 Smart<span className="text-gradient">Meet</span>
               </span>
             </div>
 
-            {/* Desktop nav */}
             <div className="hidden lg:flex items-center space-x-3">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-onyx-gray/40" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Search meetings..."
-                  className="pl-10 pr-4 py-2 w-64 bg-alice-white/50 border border-alice-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-royal-blue/20 focus:border-royal-blue transition-all"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Filter organizations..."
+                  className="pl-9 pr-4 py-2 w-64 bg-slate-100/80 border border-slate-200 rounded-xl text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition-all"
                 />
               </div>
 
-              <Button variant="ghost" size="sm" className="text-royal-blue hover:text-white hover:bg-royal-blue border-royal-blue/20 hover:border-royal-blue transition-all duration-200">
-                <Bell className="w-4 h-4" />
-              </Button>
-
               <Button
-                className="bg-gradient-to-r from-royal-blue to-royal-blue/90 hover:from-deep-wine hover:to-deep-wine/90 text-white px-4 py-2 rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl group"
-                onClick={() => window.location.href = '/create-organization'}
+                className="bg-brand hover:bg-brand-hover text-white px-4 py-2 rounded-xl font-semibold shadow-sm"
+                onClick={() => router.push('/create-organization')}
               >
-                <Plus className="w-4 h-4 mr-2 group-hover:rotate-90 transition-transform duration-300" />
+                <Plus className="w-4 h-4 mr-1.5" />
                 Create Organization
               </Button>
 
               <Button
-                className="bg-gradient-to-r from-royal-blue to-royal-blue/90 hover:from-deep-wine hover:to-deep-wine/90 text-white px-4 py-2 rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl group"
-                onClick={() => window.location.href = '/join-organization'}
+                variant="outline"
+                className="border-slate-200 text-ink hover:border-brand hover:text-brand px-4 py-2 rounded-xl font-semibold"
+                onClick={() => router.push('/join-organization')}
               >
-                <Plus className="w-4 h-4 mr-2 group-hover:rotate-90 transition-transform duration-300" />
+                <UserPlus className="w-4 h-4 mr-1.5" />
                 Join
               </Button>
 
-              {/* Profile */}
               <div className="relative">
                 <button
-                  className="w-10 h-10 bg-gradient-to-br from-royal-blue to-deep-wine rounded-xl flex items-center justify-center text-white font-semibold hover:shadow-lg transition-all duration-200 transform hover:scale-105"
-                  onClick={() => setShowProfileMenu(!showProfileMenu)}
+                  className="w-10 h-10 bg-gradient-royal-wine rounded-xl flex items-center justify-center text-white font-semibold shadow-sm hover:opacity-95 transition-opacity"
+                  onClick={() => setShowProfileMenu((v) => !v)}
+                  aria-label="Account menu"
                 >
-                  {data?.name?.[0] || 'U'}
+                  {data?.name?.[0]?.toUpperCase() || 'U'}
                 </button>
 
                 {showProfileMenu && (
-                  <div className="absolute right-0 mt-2 w-56 bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-alice-white/50 py-3 z-50">
-                    <div className="px-4 py-2 border-b border-alice-white">
-                      <p className="font-semibold text-rich-black">{data?.name || 'User'}</p>
-                      <p className="text-sm text-onyx-gray truncate">{data?.email || ''}</p>
+                  <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50">
+                    <div className="px-4 py-2.5 border-b border-slate-100">
+                      <p className="font-semibold text-ink text-sm">{data?.name || 'User'}</p>
+                      <p className="text-xs text-muted-ink truncate">{data?.email || ''}</p>
                     </div>
-                    <button className="w-full text-left px-4 py-2 text-onyx-gray hover:bg-alice-white hover:text-royal-blue transition-colors flex items-center">
-                      <Settings className="w-4 h-4 mr-3" /> Settings
-                    </button>
-                    <button className="w-full text-left px-4 py-2 text-onyx-gray hover:bg-alice-white hover:text-deep-wine transition-colors flex items-center">
-                      <LogOut className="w-4 h-4 mr-3" /> Logout
+                    <button
+                      onClick={handleLogout}
+                      className="w-full text-left px-4 py-2.5 text-sm text-rose-600 hover:bg-rose-50 transition-colors flex items-center font-medium"
+                    >
+                      <LogOut className="w-4 h-4 mr-2.5" />
+                      Logout
                     </button>
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Mobile nav controls */}
             <div className="flex lg:hidden items-center space-x-2">
               <button
-                className="w-9 h-9 bg-gradient-to-br from-royal-blue to-deep-wine rounded-xl flex items-center justify-center text-white font-semibold"
-                onClick={() => setShowProfileMenu(!showProfileMenu)}
+                className="w-9 h-9 bg-gradient-royal-wine rounded-xl flex items-center justify-center text-white font-semibold"
+                onClick={() => setShowProfileMenu((v) => !v)}
               >
-                {data?.name?.[0] || 'U'}
+                {data?.name?.[0]?.toUpperCase() || 'U'}
               </button>
               <button
-                className="w-9 h-9 flex items-center justify-center rounded-xl border border-alice-white text-onyx-gray hover:bg-alice-white transition-colors"
-                onClick={() => setShowMobileMenu(!showMobileMenu)}
+                className="w-9 h-9 flex items-center justify-center rounded-xl border border-slate-200 text-muted-ink hover:bg-slate-100"
+                onClick={() => setShowMobileMenu((v) => !v)}
               >
                 {showMobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
             </div>
           </div>
 
-          {/* Mobile dropdown menu */}
           {showMobileMenu && (
-            <div className="lg:hidden pb-4 pt-2 space-y-3 border-t border-alice-white/50">
+            <div className="lg:hidden pb-4 pt-3 space-y-3 border-t border-slate-200">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-onyx-gray/40" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Search meetings..."
-                  className="w-full pl-10 pr-4 py-2 bg-alice-white/50 border border-alice-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-royal-blue/20 focus:border-royal-blue"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Filter organizations..."
+                  className="w-full pl-9 pr-4 py-2 bg-slate-100 border border-slate-200 rounded-xl text-sm"
                 />
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <Button
-                  className="w-full sm:w-auto bg-gradient-to-r from-royal-blue to-royal-blue/90 hover:from-deep-wine hover:to-deep-wine/90 text-white px-4 py-2 rounded-xl font-semibold transition-all duration-300 group"
-                  onClick={() => window.location.href = '/create-organization'}
+                  className="w-full bg-brand hover:bg-brand-hover text-white rounded-xl font-semibold"
+                  onClick={() => router.push('/create-organization')}
                 >
-                  <Plus className="w-4 h-4 mr-2 group-hover:rotate-90 transition-transform duration-300" />
+                  <Plus className="w-4 h-4 mr-2" />
                   Create Organization
                 </Button>
                 <Button
-                  className="w-full sm:w-auto bg-gradient-to-r from-royal-blue to-royal-blue/90 hover:from-deep-wine hover:to-deep-wine/90 text-white px-4 py-2 rounded-xl font-semibold transition-all duration-300 group"
-                  onClick={() => window.location.href = '/join-organization'}
+                  variant="outline"
+                  className="w-full border-slate-200 text-ink rounded-xl font-semibold"
+                  onClick={() => router.push('/join-organization')}
                 >
-                  <Plus className="w-4 h-4 mr-2 group-hover:rotate-90 transition-transform duration-300" />
+                  <UserPlus className="w-4 h-4 mr-2" />
                   Join Organization
                 </Button>
               </div>
             </div>
           )}
 
-          {/* Mobile profile menu */}
           {showProfileMenu && (
-            <div className="lg:hidden pb-3 border-t border-alice-white/50">
-              <div className="pt-3 px-1">
-                <div className="bg-white/95 rounded-2xl shadow-md border border-alice-white/50 py-3">
-                  <div className="px-4 py-2 border-b border-alice-white">
-                    <p className="font-semibold text-rich-black">{data?.name || 'User'}</p>
-                    <p className="text-sm text-onyx-gray truncate">{data?.email || ''}</p>
+            <div className="lg:hidden pb-3 border-t border-slate-200">
+              <div className="pt-3">
+                <div className="bg-white rounded-2xl shadow-md border border-slate-200 py-2">
+                  <div className="px-4 py-2 border-b border-slate-100">
+                    <p className="font-semibold text-ink text-sm">{data?.name || 'User'}</p>
+                    <p className="text-xs text-muted-ink truncate">{data?.email || ''}</p>
                   </div>
-                  <button className="w-full text-left px-4 py-2 text-onyx-gray hover:bg-alice-white hover:text-royal-blue transition-colors flex items-center">
-                    <Settings className="w-4 h-4 mr-3" /> Settings
-                  </button>
-                  <button className="w-full text-left px-4 py-2 text-onyx-gray hover:bg-alice-white hover:text-deep-wine transition-colors flex items-center">
-                    <LogOut className="w-4 h-4 mr-3" /> Logout
+                  <button
+                    onClick={handleLogout}
+                    className="w-full text-left px-4 py-2.5 text-sm text-rose-600 hover:bg-rose-50 flex items-center font-medium"
+                  >
+                    <LogOut className="w-4 h-4 mr-2.5" />
+                    Logout
                   </button>
                 </div>
               </div>
@@ -293,104 +386,147 @@ export default function Dashboard() {
         </div>
       </nav>
 
-      {/* Main content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 relative">
-        {/* Header */}
-        <div className="mb-8 sm:mb-12">
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-rich-black mb-2 sm:mb-3">
-            Welcome {data?.name || 'User'}
+      {/* Main Content */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 relative">
+        <div className="mb-8">
+          <h1 className="text-2xl sm:text-3xl font-bold text-ink mb-1.5">
+            Welcome back, {data?.name || 'User'}
           </h1>
-          <p className="text-base sm:text-xl text-onyx-gray/70">
-            Here's an overview of your organizations
+          <p className="text-base text-muted-ink">
+            Manage your organizations, join live calls, and review engagement reports.
           </p>
         </div>
 
-        {hasNoOrganizations ? (
-          /* Empty state */
-          <div className="flex items-center justify-center py-12 sm:py-20">
-            <div className="text-center max-w-2xl px-4">
-              <div className="mb-6 sm:mb-8 flex justify-center">
-                <div className="w-24 h-24 sm:w-32 sm:h-32 bg-gradient-to-br from-royal-blue/10 to-deep-wine/10 rounded-3xl flex items-center justify-center">
-                  <Building2 className="w-12 h-12 sm:w-16 sm:h-16 text-royal-blue" />
-                </div>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-bold text-rich-black mb-3 sm:mb-4">
-                No Organizations Yet
+        {/* Live Now Banner */}
+        {running.length > 0 && (
+          <div className="mb-8">
+            <div className="flex items-center gap-2 mb-3">
+              <Radio className="w-4 h-4 text-accent-teal animate-pulse" />
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-ink">
+                Live Meetings Right Now
               </h2>
-              <p className="text-base sm:text-lg text-onyx-gray/70 mb-6 sm:mb-8">
-                You haven't created or joined any organizations yet. Get started by creating your first organization or joining an existing one.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center">
-                <Button
-                  className="w-full sm:w-auto bg-gradient-to-r from-royal-blue to-deep-wine hover:from-deep-wine hover:to-royal-blue text-white px-6 sm:px-8 py-4 sm:py-6 rounded-xl font-semibold text-base sm:text-lg transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl group"
-                  onClick={() => window.location.href = '/create-organization'}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {running.map((meet) => (
+                <div
+                  key={meet.id}
+                  className="bg-white rounded-2xl p-5 card-shadow border border-teal-200/80 flex items-center justify-between gap-4"
                 >
-                  <Plus className="w-5 h-5 mr-2 group-hover:rotate-90 transition-transform duration-300" />
+                  <div className="min-w-0">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-accent-teal-soft text-accent-teal mb-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-accent-teal animate-pulse" />
+                      Live
+                    </span>
+                    <p className="font-semibold text-ink truncate">{meet.name}</p>
+                    <p className="text-xs text-muted-ink">{meet.meetingDuration} min</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="bg-accent-teal hover:bg-accent-teal-hover text-white rounded-xl shrink-0"
+                    onClick={() =>
+                      router.push(
+                        `/join?meetingId=${meet.id}&organizationId=${meet.organizationId}`
+                      )
+                    }
+                  >
+                    Join Now
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {hasNoOrganizations ? (
+          <div className="flex items-center justify-center py-14">
+            <div className="text-center max-w-xl bg-white rounded-3xl p-10 card-shadow border border-slate-200/80">
+              <div className="w-20 h-20 bg-brand-soft rounded-2xl flex items-center justify-center mx-auto mb-6">
+                <Building2 className="w-10 h-10 text-brand" />
+              </div>
+              <h2 className="text-2xl font-bold text-ink mb-3">No Organizations Yet</h2>
+              <p className="text-muted-ink mb-7">
+                Create your first organization to start scheduling smart meetings, or join one using an invite code.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                <Button
+                  className="bg-gradient-royal-wine hover:opacity-95 text-white px-6 h-12 rounded-xl font-semibold shadow-lg shadow-indigo-600/20"
+                  onClick={() => router.push('/create-organization')}
+                >
+                  <Plus className="w-4 h-4 mr-2" />
                   Create Organization
                 </Button>
                 <Button
-                  className="w-full sm:w-auto bg-white hover:bg-alice-white text-royal-blue border-2 border-royal-blue px-6 sm:px-8 py-4 sm:py-6 rounded-xl font-semibold text-base sm:text-lg transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl group"
-                  onClick={() => window.location.href = '/join-organization'}
+                  variant="outline"
+                  className="border-brand text-brand hover:bg-brand-soft px-6 h-12 rounded-xl font-semibold"
+                  onClick={() => router.push('/join-organization')}
                 >
-                  <UserPlus className="w-5 h-5 mr-2 group-hover:scale-110 transition-transform duration-300" />
+                  <UserPlus className="w-4 h-4 mr-2" />
                   Join Organization
                 </Button>
               </div>
             </div>
           </div>
         ) : (
-          /* Main grid */
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
-            {/* Organizations panel */}
             <div className="lg:col-span-2 space-y-6">
-              {/* Owned Organizations */}
-              {ownOrganizations && ownOrganizations.length > 0 && (
-                <div className="bg-white/70 backdrop-blur-sm rounded-3xl card-shadow border border-white/50 overflow-hidden">
-                  <div className="p-4 sm:p-6 border-b border-alice-white/50 flex items-center justify-between">
-                    <h2 className="text-lg sm:text-2xl font-bold text-rich-black">Your Organizations</h2>
-                    <Button variant="outline" size="sm" className="text-royal-blue hover:text-deep-wine text-sm">
-                      View All
-                    </Button>
+              {filteredOwn.length > 0 && (
+                <div className="bg-white rounded-3xl card-shadow border border-slate-200/80 overflow-hidden">
+                  <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                    <h2 className="text-lg font-bold text-ink">Your Organizations</h2>
+                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-brand-soft text-brand">
+                      {filteredOwn.length} owned
+                    </span>
                   </div>
 
-                  {/* Desktop table */}
                   <div className="hidden sm:block overflow-x-auto">
                     <table className="w-full">
                       <thead>
-                        <tr className="border-b border-alice-white/50">
-                          <th className="text-left py-4 px-6 text-xs font-bold text-rich-black uppercase tracking-wider">Organization</th>
-                          <th className="text-left py-4 px-6 text-xs font-bold text-rich-black uppercase tracking-wider">Date</th>
-                          <th className="text-left py-4 px-6 text-xs font-bold text-rich-black uppercase tracking-wider">Participants</th>
-                          <th className="text-left py-4 px-6 text-xs font-bold text-rich-black uppercase tracking-wider">Action</th>
+                        <tr className="border-b border-slate-100 bg-slate-50/70">
+                          <th className="text-left py-3.5 px-6 text-xs font-semibold text-muted-ink uppercase tracking-wider">
+                            Organization
+                          </th>
+                          <th className="text-left py-3.5 px-6 text-xs font-semibold text-muted-ink uppercase tracking-wider">
+                            Created
+                          </th>
+                          <th className="text-left py-3.5 px-6 text-xs font-semibold text-muted-ink uppercase tracking-wider">
+                            Members
+                          </th>
+                          <th className="text-left py-3.5 px-6 text-xs font-semibold text-muted-ink uppercase tracking-wider">
+                            Action
+                          </th>
                         </tr>
                       </thead>
-                      <tbody>
-                        {ownOrganizations.map((organ: Organization) => (
-                          <tr key={organ.id} className="border-b border-alice-white/30 hover:bg-royal-blue/5 transition-all duration-200 group">
-                            <td className="py-4 px-6">
-                              <div className="font-semibold text-rich-black group-hover:text-royal-blue transition-colors">{organ.name}</div>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredOwn.map((organ) => (
+                          <tr
+                            key={organ.id}
+                            className="hover:bg-slate-50/80 transition-colors"
+                          >
+                            <td className="py-4 px-6 font-semibold text-ink">{organ.name}</td>
+                            <td className="py-4 px-6 text-sm text-muted-ink">
+                              {new Date(parseTimestamp(organ.createAt)).toLocaleDateString()}
                             </td>
-                            <td className="py-4 px-6 text-onyx-gray font-medium text-sm">
-                              {new Date(parseInt(organ.createAt)).toLocaleDateString()}
-                            </td>
-                            <td className="py-4 px-6">
-                              <div className="flex items-center text-onyx-gray font-medium text-sm">
-                                <Users className="w-4 h-4 mr-2 flex-shrink-0" />
+                            <td className="py-4 px-6 text-sm text-muted-ink">
+                              <span className="inline-flex items-center gap-1.5">
+                                <Users className="w-4 h-4 text-slate-400" />
                                 {organ.totalParticipants}
-                              </div>
+                              </span>
                             </td>
                             <td className="py-4 px-6">
                               <Button
                                 size="sm"
-                                className="bg-royal-blue hover:bg-deep-wine text-white transition-all duration-200 text-sm whitespace-nowrap"
-                                onClick={() => data && handleViewMeeting(data.id, organ.id)}
+                                className="bg-brand hover:bg-brand-hover text-white rounded-xl"
+                                onClick={() => data && handleViewOrganization(data.id, organ.id)}
                                 disabled={buttonLoading === organ.id}
                               >
                                 {buttonLoading === organ.id ? (
-                                  <span className="flex items-center gap-2">
-                                    <Loader2 className="w-4 h-4 animate-spin" /> Loading...
+                                  <span className="flex items-center gap-1.5">
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    Opening...
                                   </span>
-                                ) : 'Schedule & View'}
+                                ) : (
+                                  'Open Workspace'
+                                )}
                               </Button>
                             </td>
                           </tr>
@@ -399,32 +535,28 @@ export default function Dashboard() {
                     </table>
                   </div>
 
-                  {/* Mobile cards */}
-                  <div className="sm:hidden divide-y divide-alice-white/30">
-                    {ownOrganizations.map((organ: Organization) => (
-                      <div key={organ.id} className="p-4 hover:bg-royal-blue/5 transition-colors">
-                        <div className="flex items-start justify-between mb-3">
+                  <div className="sm:hidden divide-y divide-slate-100">
+                    {filteredOwn.map((organ) => (
+                      <div key={organ.id} className="p-4 space-y-3">
+                        <div className="flex items-start justify-between">
                           <div>
-                            <p className="font-semibold text-rich-black">{organ.name}</p>
-                            <p className="text-xs text-onyx-gray mt-0.5">
-                              {new Date(parseInt(organ.createAt)).toLocaleDateString()}
+                            <p className="font-semibold text-ink">{organ.name}</p>
+                            <p className="text-xs text-muted-ink">
+                              {new Date(parseTimestamp(organ.createAt)).toLocaleDateString()}
                             </p>
                           </div>
-                          <div className="flex items-center text-onyx-gray text-sm ml-3">
-                            <Users className="w-4 h-4 mr-1" />
+                          <span className="inline-flex items-center gap-1 text-xs text-muted-ink">
+                            <Users className="w-3.5 h-3.5" />
                             {organ.totalParticipants}
-                          </div>
+                          </span>
                         </div>
                         <Button
-                          className="w-full bg-royal-blue hover:bg-deep-wine text-white transition-all duration-200 text-sm"
-                          onClick={() => data && handleViewMeeting(data.id, organ.id)}
+                          size="sm"
+                          className="w-full bg-brand hover:bg-brand-hover text-white rounded-xl"
+                          onClick={() => data && handleViewOrganization(data.id, organ.id)}
                           disabled={buttonLoading === organ.id}
                         >
-                          {buttonLoading === organ.id ? (
-                            <span className="flex items-center justify-center gap-2">
-                              <Loader2 className="w-4 h-4 animate-spin" /> Loading...
-                            </span>
-                          ) : 'Schedule & View Meetings'}
+                          {buttonLoading === organ.id ? 'Opening...' : 'Open Workspace'}
                         </Button>
                       </div>
                     ))}
@@ -432,54 +564,63 @@ export default function Dashboard() {
                 </div>
               )}
 
-              {/* Member Organizations */}
-              {memberOrganizations && memberOrganizations.length > 0 && (
-                <div className="bg-white/70 backdrop-blur-sm rounded-3xl card-shadow border border-white/50 overflow-hidden">
-                  <div className="p-4 sm:p-6 border-b border-alice-white/50 flex items-center justify-between">
-                    <h2 className="text-lg sm:text-2xl font-bold text-rich-black">Joined</h2>
-                    <Button variant="outline" size="sm" className="text-royal-blue hover:text-deep-wine text-sm">
-                      View All
-                    </Button>
+              {filteredMember.length > 0 && (
+                <div className="bg-white rounded-3xl card-shadow border border-slate-200/80 overflow-hidden">
+                  <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                    <h2 className="text-lg font-bold text-ink">Joined Organizations</h2>
+                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-accent-teal-soft text-accent-teal">
+                      {filteredMember.length} joined
+                    </span>
                   </div>
 
-                  {/* Desktop table */}
                   <div className="hidden sm:block overflow-x-auto">
                     <table className="w-full">
                       <thead>
-                        <tr className="border-b border-alice-white/50">
-                          <th className="text-left py-4 px-6 text-xs font-bold text-rich-black uppercase tracking-wider">Organization</th>
-                          <th className="text-left py-4 px-6 text-xs font-bold text-rich-black uppercase tracking-wider">Date</th>
-                          <th className="text-left py-4 px-6 text-xs font-bold text-rich-black uppercase tracking-wider">Participants</th>
-                          <th className="text-left py-4 px-6 text-xs font-bold text-rich-black uppercase tracking-wider">Action</th>
+                        <tr className="border-b border-slate-100 bg-slate-50/70">
+                          <th className="text-left py-3.5 px-6 text-xs font-semibold text-muted-ink uppercase tracking-wider">
+                            Organization
+                          </th>
+                          <th className="text-left py-3.5 px-6 text-xs font-semibold text-muted-ink uppercase tracking-wider">
+                            Created
+                          </th>
+                          <th className="text-left py-3.5 px-6 text-xs font-semibold text-muted-ink uppercase tracking-wider">
+                            Members
+                          </th>
+                          <th className="text-left py-3.5 px-6 text-xs font-semibold text-muted-ink uppercase tracking-wider">
+                            Action
+                          </th>
                         </tr>
                       </thead>
-                      <tbody>
-                        {memberOrganizations.map((organ: MemberOrganization) => (
-                          <tr key={organ.organization.id} className="border-b border-alice-white/30 hover:bg-royal-blue/5 transition-all duration-200 group">
-                            <td className="py-4 px-6">
-                              <div className="font-semibold text-rich-black group-hover:text-royal-blue transition-colors">{organ.organization.name}</div>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredMember.map((m) => (
+                          <tr
+                            key={m.organization.id}
+                            className="hover:bg-slate-50/80 transition-colors"
+                          >
+                            <td className="py-4 px-6 font-semibold text-ink">
+                              {m.organization.name}
                             </td>
-                            <td className="py-4 px-6 text-onyx-gray font-medium text-sm">
-                              {new Date(parseInt(organ.organization.createAt)).toLocaleDateString()}
+                            <td className="py-4 px-6 text-sm text-muted-ink">
+                              {new Date(parseTimestamp(m.organization.createAt)).toLocaleDateString()}
                             </td>
-                            <td className="py-4 px-6">
-                              <div className="flex items-center text-onyx-gray font-medium text-sm">
-                                <Users className="w-4 h-4 mr-2 flex-shrink-0" />
-                                {organ.organization.totalParticipants}
-                              </div>
+                            <td className="py-4 px-6 text-sm text-muted-ink">
+                              <span className="inline-flex items-center gap-1.5">
+                                <Users className="w-4 h-4 text-slate-400" />
+                                {m.organization.totalParticipants}
+                              </span>
                             </td>
                             <td className="py-4 px-6">
                               <Button
                                 size="sm"
-                                className="bg-royal-blue hover:bg-deep-wine text-white transition-all duration-200 text-sm"
-                                onClick={() => data && handleViewMeeting(data.id, organ.organization.id)}
-                                disabled={buttonLoading === organ.organization.id}
+                                className="bg-accent-teal hover:bg-accent-teal-hover text-white rounded-xl"
+                                onClick={() =>
+                                  data && handleViewOrganization(data.id, m.organization.id)
+                                }
+                                disabled={buttonLoading === m.organization.id}
                               >
-                                {buttonLoading === organ.organization.id ? (
-                                  <span className="flex items-center gap-2">
-                                    <Loader2 className="w-4 h-4 animate-spin" /> Loading...
-                                  </span>
-                                ) : 'View Meeting'}
+                                {buttonLoading === m.organization.id
+                                  ? 'Opening...'
+                                  : 'View Meetings'}
                               </Button>
                             </td>
                           </tr>
@@ -488,72 +629,82 @@ export default function Dashboard() {
                     </table>
                   </div>
 
-                  {/* Mobile cards */}
-                  <div className="sm:hidden divide-y divide-alice-white/30">
-                    {memberOrganizations.map((organ: MemberOrganization) => (
-                      <div key={organ.organization.id} className="p-4 hover:bg-royal-blue/5 transition-colors">
-                        <div className="flex items-start justify-between mb-3">
+                  <div className="sm:hidden divide-y divide-slate-100">
+                    {filteredMember.map((m) => (
+                      <div key={m.organization.id} className="p-4 space-y-3">
+                        <div className="flex items-start justify-between">
                           <div>
-                            <p className="font-semibold text-rich-black">{organ.organization.name}</p>
-                            <p className="text-xs text-onyx-gray mt-0.5">
-                              {new Date(parseInt(organ.organization.createAt)).toLocaleDateString()}
+                            <p className="font-semibold text-ink">{m.organization.name}</p>
+                            <p className="text-xs text-muted-ink">
+                              {new Date(parseTimestamp(m.organization.createAt)).toLocaleDateString()}
                             </p>
                           </div>
-                          <div className="flex items-center text-onyx-gray text-sm ml-3">
-                            <Users className="w-4 h-4 mr-1" />
-                            {organ.organization.totalParticipants}
-                          </div>
+                          <span className="inline-flex items-center gap-1 text-xs text-muted-ink">
+                            <Users className="w-3.5 h-3.5" />
+                            {m.organization.totalParticipants}
+                          </span>
                         </div>
                         <Button
-                          className="w-full bg-royal-blue hover:bg-deep-wine text-white transition-all duration-200 text-sm"
-                          onClick={() => data && handleViewMeeting(data.id, organ.organization.id)}
-                          disabled={buttonLoading === organ.organization.id}
+                          size="sm"
+                          className="w-full bg-accent-teal hover:bg-accent-teal-hover text-white rounded-xl"
+                          onClick={() =>
+                            data && handleViewOrganization(data.id, m.organization.id)
+                          }
+                          disabled={buttonLoading === m.organization.id}
                         >
-                          {buttonLoading === organ.organization.id ? (
-                            <span className="flex items-center justify-center gap-2">
-                              <Loader2 className="w-4 h-4 animate-spin" /> Loading...
-                            </span>
-                          ) : 'View Meeting'}
+                          {buttonLoading === m.organization.id ? 'Opening...' : 'View Meetings'}
                         </Button>
                       </div>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {filteredOwn.length === 0 && filteredMember.length === 0 && normalizedQuery && (
+                <div className="bg-white rounded-3xl p-10 text-center card-shadow border border-slate-200/80">
+                  <p className="text-ink font-semibold mb-1">No matching organizations</p>
+                  <p className="text-sm text-muted-ink">
+                    No organizations matched &ldquo;{searchQuery}&rdquo;.
+                  </p>
                 </div>
               )}
             </div>
 
-            {/* Sidebar */}
+            {/* Upcoming Sidebar */}
             <div className="lg:col-span-1">
-              <div className="bg-white/70 backdrop-blur-sm rounded-3xl p-4 sm:p-6 card-shadow border border-white/50">
-                <div className="flex items-center justify-between mb-4 sm:mb-6">
-                  <h3 className="text-lg sm:text-xl font-bold text-rich-black">Upcoming</h3>
-                  <Calendar className="w-5 h-5 text-royal-blue flex-shrink-0" />
+              <div className="bg-white rounded-3xl p-6 card-shadow border border-slate-200/80">
+                <div className="flex items-center justify-between mb-5">
+                  <h3 className="text-lg font-bold text-ink">Upcoming Meetings</h3>
+                  <Calendar className="w-5 h-5 text-brand" />
                 </div>
 
-                {upcoming && upcoming.length > 0 ? (
-                  <div className="space-y-3 sm:space-y-4">
+                {upcoming.length > 0 ? (
+                  <div className="space-y-3">
                     {upcoming.map((meet) => (
-                      <div key={meet.id} className="group p-3 sm:p-4 rounded-2xl hover:bg-royal-blue/5 transition-all duration-200 border border-transparent hover:border-royal-blue/20">
-                        <h4 className="font-semibold text-rich-black group-hover:text-royal-blue transition-colors text-sm">
-                          {meet.name}
-                        </h4>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
-                          <div className="flex items-center text-xs text-onyx-gray/60">
-                            <Clock className="w-3 h-3 mr-1 flex-shrink-0" />
+                      <div
+                        key={meet.id}
+                        className="p-3.5 rounded-2xl bg-slate-50/70 hover:bg-brand-soft/60 border border-slate-100 hover:border-brand/20 transition-colors cursor-pointer"
+                        onClick={() =>
+                          router.push(
+                            `/join?meetingId=${meet.id}&organizationId=${meet.organizationId}`
+                          )
+                        }
+                      >
+                        <h4 className="font-semibold text-ink text-sm">{meet.name}</h4>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs text-muted-ink">
+                          <span className="flex items-center gap-1">
+                            <Clock className="w-3 h-3 text-brand" />
                             {formatMeetingTime(meet.startTime)}
-                          </div>
-                          <div className="flex items-center text-xs text-onyx-gray/60">
-                            <Clock className="w-3 h-3 mr-1 flex-shrink-0" />
-                            {meet.meetingDuration} min
-                          </div>
+                          </span>
+                          <span>{meet.meetingDuration} min</span>
                         </div>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="text-center py-8 sm:py-10">
-                    <Calendar className="w-10 h-10 sm:w-12 sm:h-12 text-onyx-gray/30 mx-auto mb-3" />
-                    <p className="text-sm text-onyx-gray/60">No upcoming meetings</p>
+                  <div className="text-center py-8">
+                    <Calendar className="w-10 h-10 text-slate-300 mx-auto mb-2.5" />
+                    <p className="text-sm text-muted-ink">No upcoming meetings</p>
                   </div>
                 )}
               </div>

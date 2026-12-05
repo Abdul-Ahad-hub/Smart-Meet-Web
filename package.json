@@ -9,18 +9,17 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@mediapipe/camera_utils": "^0.3.1675466862",
     "@mediapipe/face_mesh": "^0.4.1633559619",
     "@radix-ui/react-slot": "^1.2.3",
     "@stream-io/video-react-sdk": "^1.31.3",
     "axios": "^1.13.2",
     "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
     "date-fns-tz": "^3.2.0",
     "lucide-react": "^0.554.0",
     "next": "15.5.9",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "stream": "^0.0.3",
     "stream-chat": "^9.29.0",
     "stream-chat-react": "^13.13.4",
     "tailwind-merge": "^3.4.0"

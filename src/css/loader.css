@@ -1,32 +1,33 @@
 .custom-loader {
-  width: 50px;
-  height: 50px;
+  width: 44px;
+  height: 44px;
   display: grid;
 }
 
 .custom-loader::before,
 .custom-loader::after {
   content: "";
-  grid-area: 1/1;
-  --c: radial-gradient(farthest-side,#1692f8 92%,rgba(179, 53, 53, 0));
-  background: var(--c) 50%  0, 
-              var(--c) 50%  100%, 
-              var(--c) 100% 50%, 
-              var(--c) 0    50%;
-  background-size: 12px 12px;
+  grid-area: 1 / 1;
+  --c: radial-gradient(farthest-side, #4F46E5 92%, rgba(79, 70, 229, 0));
+  background:
+    var(--c) 50% 0,
+    var(--c) 50% 100%,
+    var(--c) 100% 50%,
+    var(--c) 0 50%;
+  background-size: 10px 10px;
   background-repeat: no-repeat;
-  animation: s2 1s infinite;
+  animation: smartmeet-spin 1s infinite;
 }
 
 .custom-loader::before {
   margin: 4px;
-  filter: hue-rotate(45deg);
-  background-size: 8px 8px;
+  --c: radial-gradient(farthest-side, #0D9488 92%, rgba(13, 148, 136, 0));
+  background-size: 7px 7px;
   animation-timing-function: linear;
 }
 
-@keyframes s2 {
+@keyframes smartmeet-spin {
   100% {
-    transform: rotate(.5turn);
+    transform: rotate(0.5turn);
   }
 }

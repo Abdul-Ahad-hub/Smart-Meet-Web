@@ -2,82 +2,41 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --foreground-rgb: 12, 17, 28;
-  --background-start-rgb: 243, 244, 246;
-  --background-end-rgb: 255, 255, 255;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --foreground-rgb: 243, 244, 246;
-    --background-start-rgb: 12, 17, 28;
-    --background-end-rgb: 12, 17, 28;
-  }
-}
-
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
+    --background: 210 40% 98%;
+    --foreground: 222 47% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
+    --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-    --destructive: 0 84.2% 60.2%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 243 75% 59%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215 16% 47%;
+    --accent: 175 84% 32%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-    --radius: 0.5rem;
-  }
-  .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+    --ring: 243 75% 59%;
+    --chart-1: 243 75% 59%;
+    --chart-2: 175 84% 32%;
+    --chart-3: 199 89% 48%;
+    --chart-4: 43 96% 56%;
     --chart-5: 340 75% 55%;
+    --radius: 0.75rem;
   }
-}
 
-@layer base {
   * {
     @apply border-border;
   }
+
   body {
-    @apply bg-alice-white text-onyx-gray font-sans antialiased;
+    @apply bg-surface text-muted-ink font-sans antialiased selection:bg-brand/15 selection:text-brand;
   }
 }
 
@@ -85,27 +44,49 @@
   .text-gradient {
     @apply bg-gradient-royal-wine bg-clip-text text-transparent;
   }
-  
+
   .card-shadow {
-    box-shadow: 0 10px 25px rgba(12, 17, 28, 0.1);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 10px 28px -8px rgba(15, 23, 42, 0.08);
   }
-  
+
   .card-shadow-hover {
-    box-shadow: 0 20px 40px rgba(12, 17, 28, 0.15);
+    box-shadow: 0 8px 24px -6px rgba(79, 70, 229, 0.14), 0 18px 36px -12px rgba(15, 23, 42, 0.12);
   }
-  
+
   .glow-royal {
-    box-shadow: 0 0 30px rgba(9, 58, 143, 0.3);
+    box-shadow: 0 10px 30px -5px rgba(79, 70, 229, 0.25);
   }
-  
+
   .glow-wine {
-    box-shadow: 0 0 30px rgba(109, 8, 77, 0.3);
+    box-shadow: 0 10px 30px -5px rgba(13, 148, 136, 0.25);
   }
+}
+
+/* Stream Video SDK layout fixes */
+.str-video__participant-view {
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.str-video__video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+.screen-share-stage .str-video__video {
+  object-fit: contain !important;
+  background-color: #0b1120 !important;
 }
 
 /* Custom scrollbar styles */
 ::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -113,10 +94,21 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #093A8F;
-  border-radius: 3px;
+  background: #6366f1;
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #6D084D;
+  background: #0d9488;
+}
+
+/* Clean print layout for meeting report PDF export */
+@media print {
+  header button,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
 }

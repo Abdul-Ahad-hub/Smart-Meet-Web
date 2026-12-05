@@ -6,20 +6,37 @@ const config: Config = {
     './pages/**/*.{js,ts,jsx,tsx,mdx}',
     './components/**/*.{js,ts,jsx,tsx,mdx}',
     './app/**/*.{js,ts,jsx,tsx,mdx}',
-     "./src/**/*.{js,ts,jsx,tsx}",
-    "./src/app/**/*.{js,ts,jsx,tsx}",
+    './src/**/*.{js,ts,jsx,tsx}',
+    './src/app/**/*.{js,ts,jsx,tsx}',
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['var(--font-inter)', 'system-ui', '-apple-system', 'sans-serif'],
+      },
       colors: {
-        // Custom SmartMeet color palette
-        'rich-black': '#0C111C',
-        'royal-blue': '#093A8F',
-        'deep-wine': '#6D084D',
-        'alice-white': '#F3F4F6',
-        'onyx-gray': '#4B5563',
-        
-        // Keep existing shadcn colors
+        // Cohesive Indigo + Teal + Slate design system
+        brand: {
+          DEFAULT: '#4F46E5',
+          hover: '#4338CA',
+          soft: '#EEF2FF',
+        },
+        'accent-teal': {
+          DEFAULT: '#0D9488',
+          hover: '#0F766E',
+          soft: '#F0FDFA',
+        },
+        ink: '#0F172A',
+        surface: '#F8FAFC',
+        'muted-ink': '#475569',
+
+        // Remapped legacy palette tokens to the new Indigo + Teal + Slate system
+        'rich-black': '#0F172A',
+        'royal-blue': '#4F46E5',
+        'deep-wine': '#0D9488',
+        'alice-white': '#F8FAFC',
+        'onyx-gray': '#475569',
+
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {
@@ -64,8 +81,8 @@ const config: Config = {
       backgroundImage: {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
         'gradient-conic': 'conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))',
-        'gradient-royal-wine': 'linear-gradient(135deg, #093A8F 0%, #6D084D 100%)',
-        'gradient-blue-light': 'linear-gradient(135deg, #093A8F 0%, #1E40AF 100%)',
+        'gradient-royal-wine': 'linear-gradient(135deg, #4F46E5 0%, #0D9488 100%)',
+        'gradient-blue-light': 'linear-gradient(135deg, #4F46E5 0%, #6366F1 100%)',
       },
       borderRadius: {
         lg: 'var(--radius)',
@@ -74,38 +91,31 @@ const config: Config = {
       },
       keyframes: {
         'accordion-down': {
-          from: {
-            height: '0',
-          },
-          to: {
-            height: 'var(--radix-accordion-content-height)',
-          },
+          from: { height: '0' },
+          to: { height: 'var(--radix-accordion-content-height)' },
         },
         'accordion-up': {
-          from: {
-            height: 'var(--radix-accordion-content-height)',
-          },
-          to: {
-            height: '0',
-          },
+          from: { height: 'var(--radix-accordion-content-height)' },
+          to: { height: '0' },
         },
-        'float': {
+        float: {
           '0%, 100%': { transform: 'translateY(0px)' },
-          '50%': { transform: 'translateY(-10px)' },
+          '50%': { transform: 'translateY(-8px)' },
         },
         'pulse-glow': {
-          '0%, 100%': { boxShadow: '0 0 5px rgba(9, 58, 143, 0.5)' },
-          '50%': { boxShadow: '0 0 20px rgba(9, 58, 143, 0.8)' },
+          '0%, 100%': { boxShadow: '0 0 8px rgba(79, 70, 229, 0.35)' },
+          '50%': { boxShadow: '0 0 22px rgba(13, 148, 136, 0.55)' },
         },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
-        'float': 'float 3s ease-in-out infinite',
-        'pulse-glow': 'pulse-glow 2s ease-in-out infinite',
+        float: 'float 4s ease-in-out infinite',
+        'pulse-glow': 'pulse-glow 2.4s ease-in-out infinite',
       },
     },
   },
   plugins: [require('tailwindcss-animate')],
 };
+
 export default config;

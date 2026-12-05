@@ -1,12 +1,29 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
-import { Video, Plus, Users, ChartBar as BarChart3, Share, Calendar, Clock, Settings, Search, Bell, ArrowLeft, CalendarPlus, Menu, X } from 'lucide-react';
+import {
+  Video,
+  Plus,
+  BarChart3,
+  Share,
+  Calendar,
+  Clock,
+  Settings,
+  Search,
+  ArrowLeft,
+  CalendarPlus,
+  Menu,
+  X,
+  AlertCircle,
+  Check,
+  RefreshCw,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import axios from "axios";
-import { useRouter, useSearchParams } from "next/navigation";
+import axios from 'axios';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Loader from '@/components/ui/loader';
-import { API_PREFIX } from '@/constants/api';
+import { API_PREFIX, getAssetUrl } from '@/constants/api';
+import { computeMeetingEngagement, parseTimestamp } from '@/lib/engagement';
 
 interface MeetingParticipantDto {
   id: number;
@@ -21,14 +38,13 @@ interface Meeting {
   startTime: string;
   Engagment: number;
   meetingDuration: number;
-  status?: string;
   participants?: MeetingParticipantDto[];
 }
 
 interface User {
   id: number;
   name: string;
-  ImagePath: string;
+  ImagePath?: string | null;
 }
 
 interface Member {
@@ -40,7 +56,7 @@ interface Member {
 interface Owner {
   id: number;
   name: string;
-  ImagePath: string;
+  ImagePath?: string | null;
 }
 
 interface OrganizationData {
@@ -56,108 +72,128 @@ interface OrganizationData {
   members: Member[];
 }
 
-
-function getParticipantEngagement(p: MeetingParticipantDto): number {
-  const face = p.avgFace ?? 0
-  const gaze = p.avgGaze ?? 0
-  const attention = p.avgAttention ?? 0
-
-  const score = 0.4 * face + 0.3 * gaze + 0.3 * attention
-
-  return Math.round(Math.min(100, Math.max(0, score)))
-}
-
-function computeMeetingEngagement(participants: MeetingParticipantDto[]): number {
-  if (!participants || participants.length === 0) return 0;
-  const total = participants.reduce((sum, p) => sum + getParticipantEngagement(p), 0);
-  return Math.round(total / participants.length);
+function AvatarBadge({ name, imagePath }: { name: string; imagePath?: string | null }) {
+  const url = getAssetUrl(imagePath);
+  return (
+    <div
+      className="w-10 h-10 bg-gradient-royal-wine rounded-xl flex items-center justify-center text-white font-semibold text-sm shrink-0 overflow-hidden shadow-sm"
+      style={
+        url
+          ? {
+              backgroundImage: `url(${url})`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }
+          : {}
+      }
+    >
+      {!url && name?.[0]?.toUpperCase()}
+    </div>
+  );
 }
 
 function DashboardContent() {
   const [showCodeMenu, setShowCodeMenu] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedView, setSelectedView] = useState<'meetings' | 'members'>('meetings');
   const router = useRouter();
   const searchParams = useSearchParams();
   const [userId, setUserId] = useState<number | null>(null);
-  const [organId, setorganId] = useState<number | null>(null);
-  const [loading, setloading] = useState(true);
+  const [organId, setOrganId] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
   const [data, setData] = useState<OrganizationData | null>(null);
   const [admin, setAdmin] = useState<Owner | null>(null);
-  const [member, setmember] = useState<Member[]>([]);
-  const [meetings, setmeeting] = useState<Meeting[]>([]);
+  const [member, setMember] = useState<Member[]>([]);
+  const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [upcoming, setUpcomings] = useState<Meeting[]>([]);
-  const [runing, setRuningMeeting] = useState<Meeting[]>([]);
-  const [organizationCode, setorganizationCode] = useState<string | null>(null);
+  const [running, setRunningMeetings] = useState<Meeting[]>([]);
+  const [organizationCode, setOrganizationCode] = useState<string | null>(null);
 
   useEffect(() => {
-    setUserId(Number(searchParams.get("userId")));
-    setorganId(Number(searchParams.get("organizationId")));
+    const uid = Number(searchParams.get('userId'));
+    const oid = Number(searchParams.get('organizationId'));
+    setUserId(Number.isNaN(uid) ? null : uid);
+    setOrganId(Number.isNaN(oid) || oid <= 0 ? null : oid);
+    if (!oid || Number.isNaN(oid)) {
+      setFetchError('Missing organization ID.');
+      setLoading(false);
+    }
   }, [searchParams]);
 
-  useEffect(() => {
-    if (!organId) return;
-
-    const fetchData = async () => {
-      // ── Include participants with their avg scores, same as report page ──
-      const query = `{
-        getOrganizationbyId(id: ${organId}) {
-          id name description organizationCode createAt ownerId totalParticipants
-          owner { id name ImagePath }
-          meeting {
-            id name startTime Engagment meetingDuration
-            participants {
-              id avgAttention avgGaze avgFace
-            }
+  const fetchData = async (targetOrgId: number) => {
+    setLoading(true);
+    setFetchError('');
+    const query = `{
+      getOrganizationbyId(id: ${targetOrgId}) {
+        id name description organizationCode createAt ownerId totalParticipants
+        owner { id name ImagePath }
+        meeting {
+          id name startTime Engagment meetingDuration
+          participants {
+            id avgAttention avgGaze avgFace
           }
-          members { id joinedAt user { id name ImagePath } }
         }
-      }`;
-
-      try {
-        const result = await axios.post(
-          `${API_PREFIX}/graphql`,
-          { query },
-          {
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${localStorage.getItem("token")}`,
-            }
-          }
-        );
-
-        const org = result.data.data.getOrganizationbyId;
-        setAdmin(org.owner);
-        setData(org);
-        setorganizationCode(org.organizationCode);
-        setloading(false);
-
-        if (org.members?.length > 0) setmember(org.members);
-
-        if (org.meeting?.length > 0) {
-          const meetingData: Meeting[] = org.meeting;
-          setmeeting(meetingData);
-
-          const upComings = meetingData
-            .filter(item => new Date(Number(item.startTime)) > new Date())
-            .sort((a, b) => Number(a.startTime) - Number(b.startTime))
-            .slice(0, 4);
-          setUpcomings(upComings);
-
-          const onGo = meetingData.filter(item => {
-            const start = new Date(Number(item.startTime));
-            const end = new Date(start.getTime() + Number(item.meetingDuration) * 60000);
-            const now = new Date();
-            return now >= start && now <= end;
-          });
-          setRuningMeeting(onGo);
-        }
-      } catch (error) {
-        console.error('[Error]: ', error instanceof Error ? error.message : 'Unknown error');
+        members { id joinedAt user { id name ImagePath } }
       }
-    };
+    }`;
 
-    fetchData();
+    try {
+      const result = await axios.post(
+        `${API_PREFIX}/graphql`,
+        { query },
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${localStorage.getItem('token')}`,
+          },
+        }
+      );
+
+      const org = result.data?.data?.getOrganizationbyId;
+      if (!org) {
+        setFetchError('Organization not found or access denied.');
+        return;
+      }
+
+      setAdmin(org.owner);
+      setData(org);
+      setOrganizationCode(org.organizationCode);
+      setMember(org.members ?? []);
+
+      const meetingData: Meeting[] = org.meeting ?? [];
+      const sorted = [...meetingData].sort(
+        (a, b) => parseTimestamp(b.startTime) - parseTimestamp(a.startTime)
+      );
+      setMeetings(sorted);
+
+      const nowMs = Date.now();
+      const upComings = meetingData
+        .filter((item) => parseTimestamp(item.startTime) > nowMs)
+        .sort((a, b) => parseTimestamp(a.startTime) - parseTimestamp(b.startTime))
+        .slice(0, 4);
+      setUpcomings(upComings);
+
+      const onGo = meetingData.filter((item) => {
+        const startMs = parseTimestamp(item.startTime);
+        const endMs = startMs + Number(item.meetingDuration) * 60000;
+        return nowMs >= startMs && nowMs <= endMs;
+      });
+      setRunningMeetings(onGo);
+    } catch (err) {
+      console.error('[Dashboard Error]:', err);
+      setFetchError('Failed to load organization dashboard.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (organId) {
+      fetchData(organId);
+    }
   }, [organId]);
 
   function createMeeting() {
@@ -169,70 +205,80 @@ function DashboardContent() {
   }
 
   async function changeOrganizationCode() {
+    if (!organId) return;
     try {
-      const result = await axios.get(
-        `${API_PREFIX}/api/changeOrganizationCode/${organId}`,
-        {
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${localStorage.getItem("token")}`,
-          }
-        }
-      );
-      setorganizationCode(result.data.organizationCode);
-    } catch (error) {
-      console.error('[Error changing code]: ', error instanceof Error ? error.message : 'Unknown error');
+      const result = await axios.get(`${API_PREFIX}/api/changeOrganizationCode/${organId}`, {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${localStorage.getItem('token')}`,
+        },
+      });
+      setOrganizationCode(result.data.organizationCode);
+    } catch (err) {
+      console.error('[Error changing code]:', err);
     }
   }
 
+  function copyCode() {
+    if (!organizationCode) return;
+    navigator.clipboard.writeText(organizationCode).then(() => {
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    });
+  }
+
   function getRemainingMinutes(startTime: string | number, meetingDuration: number): number {
-    const start = new Date(Number(startTime));
-    const end = new Date(start.getTime() + Number(meetingDuration) * 60000);
-    const timeLeftMs = end.getTime() - new Date().getTime();
-    return timeLeftMs > 0 ? Math.ceil(timeLeftMs / 60000) : 0;
+    const startMs = parseTimestamp(startTime);
+    const endMs = startMs + Number(meetingDuration) * 60000;
+    const left = endMs - Date.now();
+    return left > 0 ? Math.ceil(left / 60000) : 0;
   }
 
   function findStatus(startTime: string | Date | number, duration: number): string {
-    const now = new Date();
-    const start = new Date(Number(startTime));
-    if (isNaN(start.getTime())) return 'invalid';
-    const end = new Date(start.getTime() + duration * 60000);
-    if (now >= end) return 'completed';
-    if (now < start) return 'upcoming';
+    const nowMs = Date.now();
+    const startMs = parseTimestamp(startTime);
+    if (Number.isNaN(startMs)) return 'invalid';
+    const endMs = startMs + duration * 60000;
+    if (nowMs >= endMs) return 'completed';
+    if (nowMs < startMs) return 'upcoming';
     return 'in-progress';
   }
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'completed': return 'text-green-600 bg-green-50';
-      case 'upcoming': return 'text-royal-blue bg-royal-blue/10';
-      case 'in-progress': return 'text-deep-wine bg-deep-wine/10';
-      default: return 'text-onyx-gray bg-alice-white';
+      case 'completed':
+        return 'text-emerald-700 bg-emerald-50';
+      case 'upcoming':
+        return 'text-brand bg-brand-soft';
+      case 'in-progress':
+        return 'text-accent-teal bg-accent-teal-soft';
+      default:
+        return 'text-muted-ink bg-slate-100';
     }
   };
 
   const getEngagementColor = (engagement: number) => {
-    if (engagement >= 90) return 'text-green-600';
-    if (engagement >= 75) return 'text-royal-blue';
-    if (engagement >= 60) return 'text-yellow-600';
-    return 'text-red-500';
+    if (engagement >= 80) return 'text-emerald-600';
+    if (engagement >= 60) return 'text-brand';
+    if (engagement >= 40) return 'text-amber-600';
+    return 'text-rose-600';
   };
 
   const getEngagementBarColor = (engagement: number) => {
-    if (engagement >= 90) return 'bg-green-500';
-    if (engagement >= 75) return 'bg-royal-blue';
-    if (engagement >= 60) return 'bg-yellow-500';
-    return 'bg-red-500';
+    if (engagement >= 80) return 'bg-emerald-500';
+    if (engagement >= 60) return 'bg-brand';
+    if (engagement >= 40) return 'bg-amber-500';
+    return 'bg-rose-500';
   };
 
   function formatMeetingTime(meetingTime: string | number | Date): string {
-    const date = new Date(Number(meetingTime));
-    if (isNaN(date.getTime())) return "Invalid Date";
+    const date = new Date(parseTimestamp(meetingTime));
+    if (Number.isNaN(date.getTime())) return 'Invalid Date';
     const now = new Date();
     const tomorrow = new Date(now);
     tomorrow.setDate(now.getDate() + 1);
-    const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-    const pad = (n: number) => n.toString().padStart(2, "0");
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const pad = (n: number) => n.toString().padStart(2, '0');
     const timeStr = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
     if (date.toDateString() === now.toDateString()) return `Today at ${timeStr}`;
     if (date.toDateString() === tomorrow.toDateString()) return `Tomorrow at ${timeStr}`;
@@ -244,68 +290,133 @@ function DashboardContent() {
     return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${timeStr}`;
   }
 
-  function getImageUrl(imagePath: string): string {
-    return `${API_PREFIX}/${imagePath.replace(/\\/g, "/")}`;
-  }
-
   if (loading) {
     return (
-      <div className='w-screen h-screen flex justify-center items-center'>
-        <Loader />
+      <div className="min-h-screen bg-surface flex justify-center items-center">
+        <Loader label="Loading dashboard..." />
       </div>
     );
   }
 
-  const hasNoMeetings = !meetings || meetings.length === 0;
-  const isAdmin = admin && admin.id === userId;
+  if (fetchError) {
+    return (
+      <div className="min-h-screen bg-surface flex items-center justify-center px-4">
+        <div className="max-w-md w-full bg-white rounded-3xl p-8 card-shadow border border-slate-200 text-center">
+          <div className="w-14 h-14 bg-rose-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <AlertCircle className="w-7 h-7 text-rose-600" />
+          </div>
+          <h2 className="text-xl font-bold text-ink mb-2">Unable to Load Organization</h2>
+          <p className="text-sm text-muted-ink mb-6">{fetchError}</p>
+          <div className="flex gap-3">
+            <Button variant="outline" onClick={() => router.push('/main')} className="flex-1 rounded-xl">
+              Back to Hub
+            </Button>
+            {organId && (
+              <Button
+                onClick={() => fetchData(organId)}
+                className="flex-1 bg-brand hover:bg-brand-hover text-white rounded-xl"
+              >
+                Retry
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isAdmin = Boolean(admin && userId && admin.id === userId);
+  const queryLower = searchQuery.trim().toLowerCase();
+  const filteredMeetings = meetings.filter((m) =>
+    m.name.toLowerCase().includes(queryLower)
+  );
+  const filteredMembers = member.filter((m) =>
+    m.user.name.toLowerCase().includes(queryLower)
+  );
+  const hasNoMeetings = meetings.length === 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-alice-white to-white">
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-        <div className="absolute top-20 left-20 w-96 h-96 bg-royal-blue/3 rounded-full blur-3xl animate-float"></div>
-        <div className="absolute bottom-40 right-20 w-80 h-80 bg-deep-wine/3 rounded-full blur-3xl animate-float" style={{ animationDelay: '2s' }}></div>
-      </div>
+    <div className="min-h-screen bg-surface relative overflow-hidden">
+      <div className="absolute top-20 left-20 w-96 h-96 bg-brand/5 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute bottom-40 right-20 w-80 h-80 bg-accent-teal/5 rounded-full blur-3xl pointer-events-none" />
 
-      {/* Navbar — unchanged */}
-      <nav className="bg-white/80 backdrop-blur-xl shadow-sm border-b border-alice-white/50 sticky top-0 z-50">
+      <nav className="bg-white/90 backdrop-blur-xl border-b border-slate-200/80 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
-            <div className="flex items-center space-x-3 flex-shrink-0">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 bg-gradient-royal-wine rounded-xl flex items-center justify-center">
-                <Video className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
+            <div
+              className="flex items-center space-x-3 flex-shrink-0 cursor-pointer"
+              onClick={() => router.push('/main')}
+            >
+              <div className="w-9 h-9 bg-gradient-royal-wine rounded-xl flex items-center justify-center shadow-sm">
+                <Video className="w-5 h-5 text-white" />
               </div>
-              <span className="text-xl sm:text-2xl font-bold text-rich-black">
+              <span className="text-xl font-bold text-ink">
                 Smart<span className="text-gradient">Meet</span>
               </span>
             </div>
 
             <div className="hidden lg:flex items-center space-x-3">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-onyx-gray/40" />
-                <input type="text" placeholder="Search meetings..." className="pl-10 pr-4 py-2 w-64 bg-alice-white/50 border border-alice-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-royal-blue/20 focus:border-royal-blue transition-all" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search meetings or members..."
+                  className="pl-9 pr-4 py-2 w-64 bg-slate-100/80 border border-slate-200 rounded-xl text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
+                />
               </div>
-              <Button variant="ghost" size="sm" className="text-royal-blue hover:text-white hover:bg-royal-blue border-royal-blue/20 hover:border-royal-blue transition-all duration-200">
-                <Bell className="w-4 h-4" />
-              </Button>
+
               {isAdmin && (
-                <Button className="bg-gradient-to-r from-royal-blue to-royal-blue/90 hover:from-deep-wine hover:to-deep-wine/90 text-white px-5 py-2 rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl group" onClick={createMeeting}>
-                  <Plus className="w-4 h-4 mr-2 group-hover:rotate-90 transition-transform duration-300" />
+                <Button
+                  className="bg-brand hover:bg-brand-hover text-white px-4 py-2 rounded-xl font-semibold shadow-sm"
+                  onClick={createMeeting}
+                >
+                  <Plus className="w-4 h-4 mr-1.5" />
                   Create Meeting
                 </Button>
               )}
-              {organizationCode && (
+
+              {isAdmin && organizationCode && (
                 <div className="relative">
-                  <Button className="bg-gradient-to-r from-royal-blue to-royal-blue/90 hover:from-deep-wine hover:to-deep-wine/90 text-white px-5 py-2 rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl group" onClick={() => setShowCodeMenu(!showCodeMenu)}>
-                    <Share className="w-4 h-4 mr-2" />Code
+                  <Button
+                    variant="outline"
+                    className="border-slate-200 text-ink hover:border-brand hover:text-brand px-4 py-2 rounded-xl font-semibold"
+                    onClick={() => setShowCodeMenu((v) => !v)}
+                  >
+                    <Share className="w-4 h-4 mr-1.5" />
+                    Invite Code
                   </Button>
                   {showCodeMenu && (
-                    <div className="absolute right-0 mt-2 w-56 bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-alice-white/50 py-3 z-50">
-                      <div className="px-4 py-2 border-b border-alice-white">
-                        <p className="font-semibold text-rich-black text-xs uppercase tracking-wider mb-1">Org Code</p>
-                        <p className="text-sm text-onyx-gray font-mono">{organizationCode}</p>
+                    <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-200 py-2.5 z-50">
+                      <div className="px-4 py-2 border-b border-slate-100">
+                        <p className="font-semibold text-ink text-xs uppercase tracking-wider mb-1">
+                          Organization Code
+                        </p>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm text-ink font-mono font-semibold">
+                            {organizationCode}
+                          </p>
+                          <button
+                            onClick={copyCode}
+                            className="text-xs font-medium text-brand hover:text-accent-teal flex items-center gap-1"
+                          >
+                            {copiedCode ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" /> Copied
+                              </>
+                            ) : (
+                              'Copy'
+                            )}
+                          </button>
+                        </div>
                       </div>
-                      <button onClick={changeOrganizationCode} className="w-full text-left px-4 py-2 text-onyx-gray hover:bg-alice-white hover:text-royal-blue transition-colors flex items-center text-sm">
-                        <Settings className="w-4 h-4 mr-3" />Change Code
+                      <button
+                        onClick={changeOrganizationCode}
+                        className="w-full text-left px-4 py-2 text-muted-ink hover:bg-slate-50 hover:text-brand transition-colors flex items-center text-sm"
+                      >
+                        <RefreshCw className="w-4 h-4 mr-2.5" />
+                        Regenerate Code
                       </button>
                     </div>
                   )}
@@ -313,32 +424,52 @@ function DashboardContent() {
               )}
             </div>
 
-            <button className="lg:hidden w-9 h-9 flex items-center justify-center rounded-xl border border-alice-white text-onyx-gray hover:bg-alice-white transition-colors" onClick={() => setShowMobileMenu(!showMobileMenu)}>
+            <button
+              className="lg:hidden w-9 h-9 flex items-center justify-center rounded-xl border border-slate-200 text-muted-ink hover:bg-slate-100"
+              onClick={() => setShowMobileMenu((v) => !v)}
+            >
               {showMobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
 
           {showMobileMenu && (
-            <div className="lg:hidden pb-4 pt-2 space-y-3 border-t border-alice-white/50">
+            <div className="lg:hidden pb-4 pt-3 space-y-3 border-t border-slate-200">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-onyx-gray/40" />
-                <input type="text" placeholder="Search meetings..." className="w-full pl-10 pr-4 py-2 bg-alice-white/50 border border-alice-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-royal-blue/20" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search meetings or members..."
+                  className="w-full pl-9 pr-4 py-2 bg-slate-100 border border-slate-200 rounded-xl text-sm"
+                />
               </div>
               <div className="flex flex-col gap-2">
                 {isAdmin && (
-                  <Button className="w-full bg-gradient-to-r from-royal-blue to-royal-blue/90 hover:from-deep-wine hover:to-deep-wine/90 text-white rounded-xl font-semibold group" onClick={createMeeting}>
-                    <Plus className="w-4 h-4 mr-2 group-hover:rotate-90 transition-transform duration-300" />Create Meeting
+                  <Button
+                    className="w-full bg-brand hover:bg-brand-hover text-white rounded-xl font-semibold"
+                    onClick={createMeeting}
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Create Meeting
                   </Button>
                 )}
-                {organizationCode && (
-                  <div className="bg-alice-white/60 rounded-xl p-3 border border-alice-white">
-                    <p className="text-xs font-semibold text-onyx-gray uppercase tracking-wider mb-1">Org Code</p>
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-mono text-rich-black">{organizationCode}</p>
-                      <button onClick={changeOrganizationCode} className="text-xs text-royal-blue hover:text-deep-wine font-medium flex items-center gap-1">
-                        <Settings className="w-3 h-3" /> Change
-                      </button>
+                {isAdmin && organizationCode && (
+                  <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 flex items-center justify-between">
+                    <div>
+                      <p className="text-[11px] font-semibold text-muted-ink uppercase">
+                        Invite Code
+                      </p>
+                      <p className="text-sm font-mono text-ink font-semibold">
+                        {organizationCode}
+                      </p>
                     </div>
+                    <button
+                      onClick={changeOrganizationCode}
+                      className="text-xs text-brand font-medium flex items-center gap-1"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" /> Rotate
+                    </button>
                   </div>
                 )}
               </div>
@@ -347,66 +478,102 @@ function DashboardContent() {
         </div>
       </nav>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 relative">
-        <div className="mb-8 sm:mb-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 relative">
+        <div className="mb-8">
           <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
             <div>
-              <Button variant="ghost" size="sm" onClick={() => window.location.href = '/main'} className="text-onyx-gray hover:text-royal-blue mb-2 -ml-2">
-                <ArrowLeft className="w-4 h-4 mr-2" />Back to organizations
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => router.push('/main')}
+                className="text-muted-ink hover:text-brand mb-2 -ml-2"
+              >
+                <ArrowLeft className="w-4 h-4 mr-1.5" />
+                Back to organizations
               </Button>
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-rich-black mb-2 sm:mb-3">{data?.name || 'Organization'}</h1>
-              <p className="text-base sm:text-xl text-onyx-gray/70">{data?.description || ''}</p>
+              <h1 className="text-2xl sm:text-3xl font-bold text-ink mb-1.5">
+                {data?.name || 'Organization'}
+              </h1>
+              {data?.description && (
+                <p className="text-base text-muted-ink">{data.description}</p>
+              )}
             </div>
+
             <div className="flex-shrink-0">
-              <div className="bg-white/60 backdrop-blur-sm rounded-2xl p-1 shadow-sm border border-alice-white/50 inline-flex">
-                <button onClick={() => setSelectedView('meetings')} className={`px-4 sm:px-6 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${selectedView === 'meetings' ? 'bg-royal-blue text-white shadow-sm' : 'text-onyx-gray hover:text-royal-blue hover:bg-royal-blue/5'}`}>Meetings</button>
-                <button onClick={() => setSelectedView('members')} className={`px-4 sm:px-6 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${selectedView === 'members' ? 'bg-royal-blue text-white shadow-sm' : 'text-onyx-gray hover:text-royal-blue hover:bg-royal-blue/5'}`}>Members</button>
+              <div className="bg-white rounded-2xl p-1 shadow-sm border border-slate-200 inline-flex">
+                <button
+                  onClick={() => setSelectedView('meetings')}
+                  className={`px-5 py-2 rounded-xl text-sm font-semibold transition-all ${
+                    selectedView === 'meetings'
+                      ? 'bg-brand text-white shadow-sm'
+                      : 'text-muted-ink hover:text-brand'
+                  }`}
+                >
+                  Meetings
+                </button>
+                <button
+                  onClick={() => setSelectedView('members')}
+                  className={`px-5 py-2 rounded-xl text-sm font-semibold transition-all ${
+                    selectedView === 'members'
+                      ? 'bg-brand text-white shadow-sm'
+                      : 'text-muted-ink hover:text-brand'
+                  }`}
+                >
+                  Members ({member.length + (admin ? 1 : 0)})
+                </button>
               </div>
             </div>
           </div>
         </div>
 
         {/* Running meetings */}
-        {runing.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-8 sm:mb-12">
-            {runing.map((stat) => (
-              <div key={stat.id} className="group bg-white/70 backdrop-blur-sm rounded-3xl p-5 sm:p-6 card-shadow hover:card-shadow-hover transition-all duration-300 transform hover:-translate-y-2 border border-white/50 relative overflow-hidden">
-                <div className="absolute inset-0 bg-gradient-to-br from-royal-blue/20 to-royal-blue/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-                <div className="relative">
-                  <div className="flex items-center justify-between mb-4 sm:mb-6">
-                    <div className="w-12 h-12 sm:w-14 sm:h-14 bg-gradient-to-br from-royal-blue/20 to-royal-blue/10 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
-                      <Video className="w-6 h-6 sm:w-7 sm:h-7 text-royal-blue" />
-                    </div>
-                    <div className="flex items-center text-xs font-bold px-2 sm:px-3 py-1 rounded-full text-red-700 bg-red-100">
-                      {getRemainingMinutes(stat.startTime, stat.meetingDuration)}min Left
-                    </div>
+        {running.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+            {running.map((stat) => (
+              <div
+                key={stat.id}
+                className="bg-white rounded-3xl p-5 card-shadow border border-teal-200/80 hover:card-shadow-hover transition-all"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-11 h-11 bg-accent-teal-soft rounded-2xl flex items-center justify-center">
+                    <Video className="w-5 h-5 text-accent-teal" />
                   </div>
-                  <p className="text-sm text-onyx-gray/70 leading-relaxed mb-3 font-medium">{stat.name}</p>
-                  <Button className="w-full bg-gradient-to-r from-royal-blue to-royal-blue/90 hover:from-deep-wine hover:to-deep-wine/90 text-white py-2 rounded-xl font-semibold transition-all duration-300 text-sm" onClick={() => joinMeeting(stat.id)}>
-                    Join Meeting
-                  </Button>
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full text-rose-700 bg-rose-50">
+                    {getRemainingMinutes(stat.startTime, stat.meetingDuration)}m left
+                  </span>
                 </div>
+                <p className="font-semibold text-ink mb-4 truncate">{stat.name}</p>
+                <Button
+                  className="w-full bg-accent-teal hover:bg-accent-teal-hover text-white rounded-xl font-semibold text-sm"
+                  onClick={() => joinMeeting(stat.id)}
+                >
+                  Join Meeting
+                </Button>
               </div>
             ))}
           </div>
         )}
 
-        {selectedView === 'meetings' && (
-          hasNoMeetings ? (
-            <div className="flex items-center justify-center py-12 sm:py-20">
-              <div className="text-center max-w-2xl px-4">
-                <div className="mb-6 sm:mb-8 flex justify-center">
-                  <div className="w-24 h-24 sm:w-32 sm:h-32 bg-gradient-to-br from-royal-blue/10 to-deep-wine/10 rounded-3xl flex items-center justify-center">
-                    <CalendarPlus className="w-12 h-12 sm:w-16 sm:h-16 text-royal-blue" />
-                  </div>
+        {selectedView === 'meetings' &&
+          (hasNoMeetings ? (
+            <div className="flex items-center justify-center py-14">
+              <div className="text-center max-w-xl bg-white rounded-3xl p-10 card-shadow border border-slate-200/80">
+                <div className="w-20 h-20 bg-brand-soft rounded-2xl flex items-center justify-center mx-auto mb-6">
+                  <CalendarPlus className="w-10 h-10 text-brand" />
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-bold text-rich-black mb-3 sm:mb-4">No Meetings Yet</h2>
-                <p className="text-base sm:text-lg text-onyx-gray/70 mb-6 sm:mb-8">
-                  {isAdmin ? "You haven't created any meetings yet. Get started by scheduling your first meeting." : "No meetings have been scheduled yet. Check back later or contact the organization admin."}
+                <h2 className="text-2xl font-bold text-ink mb-3">No Meetings Yet</h2>
+                <p className="text-muted-ink mb-7">
+                  {isAdmin
+                    ? 'Schedule your first meeting to start video calls and automated engagement analytics.'
+                    : 'No meetings have been scheduled yet. Check back later or contact your organization admin.'}
                 </p>
                 {isAdmin && (
-                  <Button className="w-full sm:w-auto bg-gradient-to-r from-royal-blue to-deep-wine hover:from-deep-wine hover:to-royal-blue text-white px-8 py-4 sm:py-6 rounded-xl font-semibold text-base sm:text-lg transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl group" onClick={createMeeting}>
-                    <Plus className="w-5 h-5 mr-2 group-hover:rotate-90 transition-transform duration-300" />Create First Meeting
+                  <Button
+                    className="bg-gradient-royal-wine hover:opacity-95 text-white px-7 h-12 rounded-xl font-semibold shadow-lg shadow-indigo-600/20"
+                    onClick={createMeeting}
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Create First Meeting
                   </Button>
                 )}
               </div>
@@ -414,78 +581,132 @@ function DashboardContent() {
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 mb-8">
               <div className="lg:col-span-2">
-                <div className="bg-white/70 backdrop-blur-sm rounded-3xl card-shadow border border-white/50 overflow-hidden">
-                  <div className="p-4 sm:p-6 border-b border-alice-white/50 flex items-center justify-between">
-                    <h2 className="text-lg sm:text-2xl font-bold text-rich-black">Recent Meetings</h2>
-                    <Button variant="outline" size="sm" className="text-royal-blue hover:text-deep-wine text-sm">View All</Button>
+                <div className="bg-white rounded-3xl card-shadow border border-slate-200/80 overflow-hidden">
+                  <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                    <h2 className="text-lg font-bold text-ink">Meetings</h2>
+                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-muted-ink">
+                      {filteredMeetings.length} total
+                    </span>
                   </div>
 
                   {/* Desktop table */}
                   <div className="hidden sm:block overflow-x-auto">
                     <table className="w-full">
                       <thead>
-                        <tr className="border-b border-alice-white/50">
-                          <th className="text-left py-4 px-6 text-xs font-bold text-rich-black uppercase tracking-wider">Meeting</th>
-                          <th className="text-left py-4 px-6 text-xs font-bold text-rich-black uppercase tracking-wider">Date</th>
-                          <th className="text-left py-4 px-6 text-xs font-bold text-rich-black uppercase tracking-wider">Duration</th>
-                          <th className="text-left py-4 px-6 text-xs font-bold text-rich-black uppercase tracking-wider">Engagement</th>
-                          {isAdmin && <th className="text-left py-4 px-6 text-xs font-bold text-rich-black uppercase tracking-wider">Action</th>}
+                        <tr className="border-b border-slate-100 bg-slate-50/70">
+                          <th className="text-left py-3.5 px-6 text-xs font-semibold text-muted-ink uppercase tracking-wider">
+                            Meeting
+                          </th>
+                          <th className="text-left py-3.5 px-6 text-xs font-semibold text-muted-ink uppercase tracking-wider">
+                            Date
+                          </th>
+                          <th className="text-left py-3.5 px-6 text-xs font-semibold text-muted-ink uppercase tracking-wider">
+                            Duration
+                          </th>
+                          <th className="text-left py-3.5 px-6 text-xs font-semibold text-muted-ink uppercase tracking-wider">
+                            Engagement
+                          </th>
+                          <th className="text-left py-3.5 px-6 text-xs font-semibold text-muted-ink uppercase tracking-wider">
+                            Action
+                          </th>
                         </tr>
                       </thead>
-                      <tbody>
-                        {meetings.map((meet) => {
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredMeetings.map((meet) => {
                           const status = findStatus(meet.startTime, meet.meetingDuration);
-                          // ── Compute engagement from participants, same formula as report ──
                           const engagement = computeMeetingEngagement(meet.participants ?? []);
                           return (
-                            <tr key={meet.id} className="border-b border-alice-white/30 hover:bg-royal-blue/5 transition-all duration-200 group">
+                            <tr key={meet.id} className="hover:bg-slate-50/80 transition-colors">
                               <td className="py-4 px-6">
-                                <div className="font-semibold text-rich-black group-hover:text-royal-blue transition-colors text-sm">{meet.name}</div>
-                                <div className="text-xs text-onyx-gray/70 mt-0.5">{meet.meetingDuration} min</div>
+                                <div className="font-semibold text-ink text-sm">{meet.name}</div>
+                                <div className="text-xs text-muted-ink">
+                                  {meet.meetingDuration} min
+                                </div>
                               </td>
-                              <td className="py-4 px-6 text-onyx-gray font-medium text-sm">
-                                {new Date(Number(meet.startTime)).toLocaleDateString()}
+                              <td className="py-4 px-6 text-muted-ink text-sm">
+                                {new Date(parseTimestamp(meet.startTime)).toLocaleDateString()}
                               </td>
-                              <td className="py-4 px-6 text-onyx-gray font-medium text-sm">{meet.meetingDuration} min</td>
+                              <td className="py-4 px-6 text-muted-ink text-sm">
+                                {meet.meetingDuration} min
+                              </td>
                               <td className="py-4 px-6">
                                 {status === 'upcoming' ? (
-                                  <span className={`px-3 py-1 rounded-full text-xs font-bold ${getStatusColor('upcoming')}`}>Upcoming</span>
+                                  <span
+                                    className={`px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusColor(
+                                      'upcoming'
+                                    )}`}
+                                  >
+                                    Upcoming
+                                  </span>
                                 ) : status === 'in-progress' ? (
-                                  <span className={`px-3 py-1 rounded-full text-xs font-bold ${getStatusColor('in-progress')}`}>Live</span>
+                                  <span
+                                    className={`px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusColor(
+                                      'in-progress'
+                                    )}`}
+                                  >
+                                    Live
+                                  </span>
+                                ) : engagement === 0 ? (
+                                  <span className="text-xs text-slate-400 italic">No data</span>
                                 ) : (
-                                  // ── Completed: show computed engagement bar ──
-                                  engagement === 0 ? (
-                                    <span className="text-xs text-onyx-gray/50 italic">No data</span>
-                                  ) : (
-                                    <div className="flex items-center space-x-2">
-                                      <div className="w-20 bg-alice-white rounded-full h-2 overflow-hidden">
-                                        <div
-                                          className={`h-2 rounded-full transition-all duration-500 ${getEngagementBarColor(engagement)}`}
-                                          style={{ width: `${engagement}%` }}
-                                        />
-                                      </div>
-                                      <span className={`font-bold text-sm ${getEngagementColor(engagement)}`}>
-                                        {engagement}%
-                                      </span>
+                                  <div className="flex items-center space-x-2">
+                                    <div className="w-20 bg-slate-100 rounded-full h-2 overflow-hidden">
+                                      <div
+                                        className={`h-2 rounded-full ${getEngagementBarColor(
+                                          engagement
+                                        )}`}
+                                        style={{ width: `${engagement}%` }}
+                                      />
                                     </div>
-                                  )
+                                    <span
+                                      className={`font-semibold text-sm ${getEngagementColor(
+                                        engagement
+                                      )}`}
+                                    >
+                                      {engagement}%
+                                    </span>
+                                  </div>
                                 )}
                               </td>
-                              {isAdmin && (
-                                <td className="py-4 px-6">
+                              <td className="py-4 px-6">
+                                {status === 'in-progress' ? (
                                   <Button
-                                    variant={status === 'upcoming' ? "outline" : "default"}
                                     size="sm"
-                                    className={status === 'upcoming' ? "text-royal-blue hover:text-white hover:bg-royal-blue border-royal-blue/20 text-sm" : "bg-royal-blue hover:bg-deep-wine text-white text-sm"}
-                                    onClick={() => {
-                                      if (status === 'upcoming') window.location.href = `/create-meeting?edit=${meet.id}&userId=${userId}&organizationId=${organId}`;
-                                      else window.location.href = `/reports/${meet.id}`;
-                                    }}
+                                    className="bg-accent-teal hover:bg-accent-teal-hover text-white rounded-xl text-xs"
+                                    onClick={() => joinMeeting(meet.id)}
                                   >
-                                    {status === 'upcoming' ? <><Settings className="w-3 h-3 mr-1.5" />Edit</> : status === 'in-progress' ? <><Video className="w-3 h-3 mr-1.5" />Join</> : <><BarChart3 className="w-3 h-3 mr-1.5" />Report</>}
+                                    <Video className="w-3.5 h-3.5 mr-1.5" />
+                                    Join
                                   </Button>
-                                </td>
-                              )}
+                                ) : status === 'upcoming' ? (
+                                  isAdmin ? (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="text-brand border-brand/25 hover:bg-brand hover:text-white rounded-xl text-xs"
+                                      onClick={() =>
+                                        router.push(
+                                          `/create-meeting?edit=${meet.id}&userId=${userId}&organizationId=${organId}`
+                                        )
+                                      }
+                                    >
+                                      <Settings className="w-3.5 h-3.5 mr-1.5" />
+                                      Edit
+                                    </Button>
+                                  ) : (
+                                    <span className="text-xs text-muted-ink">Scheduled</span>
+                                  )
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    className="bg-brand hover:bg-brand-hover text-white rounded-xl text-xs"
+                                    onClick={() => router.push(`/reports/${meet.id}`)}
+                                  >
+                                    <BarChart3 className="w-3.5 h-3.5 mr-1.5" />
+                                    Report
+                                  </Button>
+                                )}
+                              </td>
                             </tr>
                           );
                         })}
@@ -494,44 +715,74 @@ function DashboardContent() {
                   </div>
 
                   {/* Mobile cards */}
-                  <div className="sm:hidden divide-y divide-alice-white/30">
-                    {meetings.map((meet) => {
+                  <div className="sm:hidden divide-y divide-slate-100">
+                    {filteredMeetings.map((meet) => {
                       const status = findStatus(meet.startTime, meet.meetingDuration);
                       const engagement = computeMeetingEngagement(meet.participants ?? []);
                       return (
-                        <div key={meet.id} className="p-4 hover:bg-royal-blue/5 transition-colors">
-                          <div className="flex items-start justify-between mb-2">
-                            <div className="flex-1 mr-3">
-                              <p className="font-semibold text-rich-black text-sm">{meet.name}</p>
-                              <p className="text-xs text-onyx-gray mt-0.5">
-                                {new Date(Number(meet.startTime)).toLocaleDateString()} · {meet.meetingDuration} min
+                        <div key={meet.id} className="p-4 space-y-3">
+                          <div className="flex items-start justify-between">
+                            <div>
+                              <p className="font-semibold text-ink text-sm">{meet.name}</p>
+                              <p className="text-xs text-muted-ink">
+                                {new Date(parseTimestamp(meet.startTime)).toLocaleDateString()} ·{' '}
+                                {meet.meetingDuration} min
                               </p>
                             </div>
                             {status === 'upcoming' ? (
-                              <span className={`px-2 py-1 rounded-full text-xs font-bold flex-shrink-0 ${getStatusColor('upcoming')}`}>Upcoming</span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-xs font-semibold ${getStatusColor(
+                                  'upcoming'
+                                )}`}
+                              >
+                                Upcoming
+                              </span>
                             ) : status === 'in-progress' ? (
-                              <span className={`px-2 py-1 rounded-full text-xs font-bold flex-shrink-0 ${getStatusColor('in-progress')}`}>Live</span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-xs font-semibold ${getStatusColor(
+                                  'in-progress'
+                                )}`}
+                              >
+                                Live
+                              </span>
                             ) : engagement === 0 ? (
-                              <span className="text-xs text-onyx-gray/50 italic flex-shrink-0">No data</span>
+                              <span className="text-xs text-slate-400 italic">No data</span>
                             ) : (
-                              <div className="flex items-center gap-1.5 flex-shrink-0">
-                                <div className="w-10 bg-alice-white rounded-full h-1.5 overflow-hidden">
-                                  <div className={`h-1.5 rounded-full ${getEngagementBarColor(engagement)}`} style={{ width: `${engagement}%` }} />
-                                </div>
-                                <span className={`font-bold text-xs ${getEngagementColor(engagement)}`}>{engagement}%</span>
-                              </div>
+                              <span className={`font-semibold text-xs ${getEngagementColor(engagement)}`}>
+                                {engagement}%
+                              </span>
                             )}
                           </div>
-                          {isAdmin && (
+                          {status === 'in-progress' ? (
                             <Button
                               size="sm"
-                              className={`w-full mt-2 text-sm ${status === 'upcoming' ? "border border-royal-blue/30 text-royal-blue hover:bg-royal-blue hover:text-white" : "bg-royal-blue hover:bg-deep-wine text-white"}`}
-                              onClick={() => {
-                                if (status === 'upcoming') window.location.href = `/create-meeting?edit=${meet.id}&userId=${userId}&organizationId=${organId}`;
-                                else window.location.href = `/reports/${meet.id}`;
-                              }}
+                              className="w-full bg-accent-teal hover:bg-accent-teal-hover text-white rounded-xl"
+                              onClick={() => joinMeeting(meet.id)}
                             >
-                              {status === 'upcoming' ? 'Edit Meeting' : status === 'in-progress' ? 'Join Meeting' : 'View Report'}
+                              Join Meeting
+                            </Button>
+                          ) : status === 'upcoming' ? (
+                            isAdmin ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="w-full border-brand/30 text-brand rounded-xl"
+                                onClick={() =>
+                                  router.push(
+                                    `/create-meeting?edit=${meet.id}&userId=${userId}&organizationId=${organId}`
+                                  )
+                                }
+                              >
+                                Edit Meeting
+                              </Button>
+                            ) : null
+                          ) : (
+                            <Button
+                              size="sm"
+                              className="w-full bg-brand hover:bg-brand-hover text-white rounded-xl"
+                              onClick={() => router.push(`/reports/${meet.id}`)}
+                            >
+                              View Report
                             </Button>
                           )}
                         </div>
@@ -541,115 +792,159 @@ function DashboardContent() {
                 </div>
               </div>
 
-              {/* Upcoming sidebar — unchanged */}
               <div className="lg:col-span-1">
-                <div className="bg-white/70 backdrop-blur-sm rounded-3xl p-4 sm:p-6 card-shadow border border-white/50">
-                  <div className="flex items-center justify-between mb-4 sm:mb-6">
-                    <h3 className="text-lg sm:text-xl font-bold text-rich-black">Upcoming</h3>
-                    <Calendar className="w-5 h-5 text-royal-blue flex-shrink-0" />
+                <div className="bg-white rounded-3xl p-6 card-shadow border border-slate-200/80">
+                  <div className="flex items-center justify-between mb-5">
+                    <h3 className="text-lg font-bold text-ink">Upcoming</h3>
+                    <Calendar className="w-5 h-5 text-brand" />
                   </div>
-                  {upcoming && upcoming.length > 0 ? (
-                    <div className="space-y-3 sm:space-y-4">
+                  {upcoming.length > 0 ? (
+                    <div className="space-y-3">
                       {upcoming.map((meet) => (
-                        <div key={meet.id} className="group p-3 sm:p-4 rounded-2xl hover:bg-royal-blue/5 transition-all duration-200 border border-transparent hover:border-royal-blue/20">
-                          <h4 className="font-semibold text-rich-black group-hover:text-royal-blue transition-colors text-sm">{meet.name}</h4>
-                          <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
-                            <div className="flex items-center text-xs text-onyx-gray/60"><Clock className="w-3 h-3 mr-1 flex-shrink-0" />{formatMeetingTime(meet.startTime)}</div>
-                            <div className="flex items-center text-xs text-onyx-gray/60"><Clock className="w-3 h-3 mr-1 flex-shrink-0" />{meet.meetingDuration} min</div>
+                        <div
+                          key={meet.id}
+                          className="p-3.5 rounded-2xl bg-slate-50/70 hover:bg-brand-soft/60 border border-slate-100 hover:border-brand/20 transition-colors cursor-pointer"
+                          onClick={() => joinMeeting(meet.id)}
+                        >
+                          <h4 className="font-semibold text-ink text-sm">{meet.name}</h4>
+                          <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5 text-xs text-muted-ink">
+                            <span className="flex items-center gap-1">
+                              <Clock className="w-3 h-3 text-brand" />
+                              {formatMeetingTime(meet.startTime)}
+                            </span>
+                            <span>{meet.meetingDuration} min</span>
                           </div>
                         </div>
                       ))}
                     </div>
                   ) : (
                     <div className="text-center py-8">
-                      <Calendar className="w-10 h-10 sm:w-12 sm:h-12 text-onyx-gray/30 mx-auto mb-3" />
-                      <p className="text-sm text-onyx-gray/60">No upcoming meetings</p>
+                      <Calendar className="w-10 h-10 text-slate-300 mx-auto mb-2.5" />
+                      <p className="text-sm text-muted-ink">No upcoming meetings</p>
                     </div>
                   )}
                 </div>
               </div>
             </div>
-          )
-        )}
+          ))}
 
-        {/* Members view — unchanged */}
         {selectedView === 'members' && (
-          <div className="bg-white/70 backdrop-blur-sm rounded-3xl card-shadow-hover border border-white/50 overflow-hidden">
-            <div className="p-5 sm:p-8 border-b border-alice-white/50">
-              <h3 className="text-lg sm:text-2xl font-bold text-rich-black mb-1 sm:mb-2">Members</h3>
-              <p className="text-sm sm:text-base text-onyx-gray/60">List of all the members of this organization</p>
+          <div className="bg-white rounded-3xl card-shadow border border-slate-200/80 overflow-hidden">
+            <div className="p-6 border-b border-slate-100">
+              <h3 className="text-lg font-bold text-ink mb-1">Members</h3>
+              <p className="text-sm text-muted-ink">
+                People with access to {data?.name || 'this organization'}
+              </p>
             </div>
             <div className="hidden sm:block overflow-x-auto">
               <table className="w-full">
                 <thead>
-                  <tr className="border-b border-alice-white/50 bg-alice-white/30">
-                    <th className="text-left py-5 px-8 text-xs font-bold text-rich-black uppercase tracking-wider">Member</th>
-                    <th className="text-left py-5 px-6 text-xs font-bold text-rich-black uppercase tracking-wider">Join Date</th>
-                    <th className="text-left py-5 px-6 text-xs font-bold text-rich-black uppercase tracking-wider">Role</th>
+                  <tr className="border-b border-slate-100 bg-slate-50/70">
+                    <th className="text-left py-4 px-6 text-xs font-semibold text-muted-ink uppercase tracking-wider">
+                      Member
+                    </th>
+                    <th className="text-left py-4 px-6 text-xs font-semibold text-muted-ink uppercase tracking-wider">
+                      Joined
+                    </th>
+                    <th className="text-left py-4 px-6 text-xs font-semibold text-muted-ink uppercase tracking-wider">
+                      Role
+                    </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100">
                   {admin && (
-                    <tr className="border-b border-alice-white/30 hover:bg-gradient-to-r hover:from-royal-blue/5 hover:to-deep-wine/5 transition-all duration-300 group">
-                      <td className="py-5 px-8">
-                        <div className="flex items-center space-x-4">
-                          <div className="w-11 h-11 bg-gradient-to-br from-royal-blue to-deep-wine rounded-2xl shadow-lg group-hover:scale-110 transition-transform duration-300" style={{ backgroundImage: `url(${getImageUrl(admin.ImagePath)})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
+                    <tr className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-4 px-6">
+                        <div className="flex items-center space-x-3">
+                          <AvatarBadge name={admin.name} imagePath={admin.ImagePath} />
                           <div>
-                            <div className="font-bold text-rich-black group-hover:text-royal-blue transition-colors">{admin.name}</div>
-                            <div className="text-sm text-onyx-gray/60">Host</div>
+                            <div className="font-semibold text-ink">{admin.name}</div>
+                            <div className="text-xs text-muted-ink">Organization Owner</div>
                           </div>
                         </div>
                       </td>
-                      <td className="py-5 px-6 text-sm text-onyx-gray">{data && new Date(Number(data.createAt)).toLocaleDateString()}</td>
-                      <td className="py-5 px-6"><span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-bold border border-royal-blue/20 text-royal-blue bg-royal-blue/5">Host</span></td>
+                      <td className="py-4 px-6 text-sm text-muted-ink">
+                        {data && new Date(parseTimestamp(data.createAt)).toLocaleDateString()}
+                      </td>
+                      <td className="py-4 px-6">
+                        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-brand-soft text-brand">
+                          Host
+                        </span>
+                      </td>
                     </tr>
                   )}
-                  {member.map((participant) => (
-                    <tr key={participant.id} className="border-b border-alice-white/30 hover:bg-gradient-to-r hover:from-royal-blue/5 hover:to-deep-wine/5 transition-all duration-300 group">
-                      <td className="py-5 px-8">
-                        <div className="flex items-center space-x-4">
-                          <div className="w-11 h-11 bg-gradient-to-br from-royal-blue to-deep-wine rounded-2xl shadow-lg group-hover:scale-110 transition-transform duration-300" style={{ backgroundImage: `url(${getImageUrl(participant.user.ImagePath)})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
+                  {filteredMembers.map((participant) => (
+                    <tr key={participant.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-4 px-6">
+                        <div className="flex items-center space-x-3">
+                          <AvatarBadge
+                            name={participant.user.name}
+                            imagePath={participant.user.ImagePath}
+                          />
                           <div>
-                            <div className="font-bold text-rich-black group-hover:text-royal-blue transition-colors">{participant.user.name}</div>
-                            <div className="text-sm text-onyx-gray/60">Member</div>
+                            <div className="font-semibold text-ink">
+                              {participant.user.name}
+                            </div>
+                            <div className="text-xs text-muted-ink">Participant</div>
                           </div>
                         </div>
                       </td>
-                      <td className="py-5 px-6 text-sm text-onyx-gray">{new Date(Number(participant.joinedAt)).toLocaleDateString()}</td>
-                      <td className="py-5 px-6"><span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-bold border border-alice-white text-onyx-gray">Member</span></td>
+                      <td className="py-4 px-6 text-sm text-muted-ink">
+                        {new Date(parseTimestamp(participant.joinedAt)).toLocaleDateString()}
+                      </td>
+                      <td className="py-4 px-6">
+                        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-muted-ink">
+                          Member
+                        </span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <div className="sm:hidden divide-y divide-alice-white/30">
+
+            <div className="sm:hidden divide-y divide-slate-100">
               {admin && (
-                <div className="p-4 flex items-center justify-between hover:bg-royal-blue/5 transition-colors">
+                <div className="p-4 flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-royal-blue to-deep-wine flex-shrink-0" style={{ backgroundImage: `url(${getImageUrl(admin.ImagePath)})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
+                    <AvatarBadge name={admin.name} imagePath={admin.ImagePath} />
                     <div>
-                      <p className="font-bold text-rich-black text-sm">{admin.name}</p>
-                      <p className="text-xs text-onyx-gray/60">{data && new Date(Number(data.createAt)).toLocaleDateString()}</p>
+                      <p className="font-semibold text-ink text-sm">{admin.name}</p>
+                      <p className="text-xs text-muted-ink">
+                        {data && new Date(parseTimestamp(data.createAt)).toLocaleDateString()}
+                      </p>
                     </div>
                   </div>
-                  <span className="text-xs font-bold px-2 py-1 rounded-full border border-royal-blue/20 text-royal-blue bg-royal-blue/5 flex-shrink-0">Host</span>
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-brand-soft text-brand">
+                    Host
+                  </span>
                 </div>
               )}
-              {member.map((participant) => (
-                <div key={participant.id} className="p-4 flex items-center justify-between hover:bg-royal-blue/5 transition-colors">
+              {filteredMembers.map((participant) => (
+                <div key={participant.id} className="p-4 flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-royal-blue to-deep-wine flex-shrink-0" style={{ backgroundImage: `url(${getImageUrl(participant.user.ImagePath)})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
+                    <AvatarBadge
+                      name={participant.user.name}
+                      imagePath={participant.user.ImagePath}
+                    />
                     <div>
-                      <p className="font-bold text-rich-black text-sm">{participant.user.name}</p>
-                      <p className="text-xs text-onyx-gray/60">{new Date(Number(participant.joinedAt)).toLocaleDateString()}</p>
+                      <p className="font-semibold text-ink text-sm">{participant.user.name}</p>
+                      <p className="text-xs text-muted-ink">
+                        {new Date(parseTimestamp(participant.joinedAt)).toLocaleDateString()}
+                      </p>
                     </div>
                   </div>
-                  <span className="text-xs font-bold px-2 py-1 rounded-full border border-alice-white text-onyx-gray flex-shrink-0">Member</span>
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-muted-ink">
+                    Member
+                  </span>
                 </div>
               ))}
             </div>
-            <div className="p-4 sm:p-6 bg-alice-white/30 border-t border-alice-white/50">
-              <p className="text-sm text-onyx-gray/60">Showing {member.length + 1} participants</p>
+
+            <div className="px-6 py-4 bg-slate-50/70 border-t border-slate-100">
+              <p className="text-xs text-muted-ink">
+                Showing {filteredMembers.length + (admin ? 1 : 0)} members
+              </p>
             </div>
           </div>
         )}
@@ -660,7 +955,13 @@ function DashboardContent() {
 
 export default function Dashboard() {
   return (
-    <Suspense fallback={<div className='w-screen h-screen flex justify-center items-center'><Loader /></div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-surface flex justify-center items-center">
+          <Loader label="Loading dashboard..." />
+        </div>
+      }
+    >
       <DashboardContent />
     </Suspense>
   );

@@ -1,11 +1,14 @@
-import { useRef } from "react"
+import { useCallback, useEffect, useRef } from 'react';
+import type { FaceBoundingBox } from './FaceMesh';
 
 interface DeepProcessOptions {
-  userId: number
-  meetingId?: number
-  durationSeconds?: number  // default 10
-  framesPerSecond?: number  // default 6
-  cropSize?: number         // default 224
+  userId: number;
+  meetingId?: number;
+  durationSeconds?: number;
+  framesPerSecond?: number;
+  cropSize?: number;
+  faceBoxRef?: React.MutableRefObject<FaceBoundingBox | null>;
+  isCameraOff?: boolean;
 }
 
 export default function useDeepProcess(
@@ -16,164 +19,122 @@ export default function useDeepProcess(
   const {
     userId,
     meetingId,
-    durationSeconds = 11,
+    durationSeconds = 10,
     framesPerSecond = 6,
-    cropSize        = 224,
-  } = options
+    cropSize = 224,
+    faceBoxRef,
+    isCameraOff = false,
+  } = options;
 
-  const isRunningRef  = useRef(false)
-  const faceBoxRef    = useRef<{ x: number; y: number; w: number; h: number } | null>(null)
-  const faceMeshRef   = useRef<any>(null)
-  const faceMeshReady = useRef(false)
+  const isRunningRef = useRef(false);
+  const cameraOffRef = useRef(isCameraOff);
+  cameraOffRef.current = isCameraOff;
 
-  // ── Load FaceMesh once ───────────────────────────────────────────────────
-  const initFaceMesh = async () => {
-    if (faceMeshRef.current) return
+  const captureFrame = useCallback(
+    (
+      canvas: HTMLCanvasElement,
+      ctx: CanvasRenderingContext2D,
+      video: HTMLVideoElement
+    ): Promise<Blob | null> => {
+      return new Promise((resolve) => {
+        if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+          resolve(null);
+          return;
+        }
 
-    await new Promise<void>((resolve, reject) => {
-      if ((window as any).FaceMesh) return resolve()
-      const script   = document.createElement("script")
-      script.src     = "https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"
-      script.onload  = () => resolve()
-      script.onerror = () => reject(new Error("Failed to load FaceMesh"))
-      document.head.appendChild(script)
-    })
+        const box = faceBoxRef?.current;
+        if (box && box.w > 10 && box.h > 10) {
+          const sx = Math.max(0, Math.min(video.videoWidth - 1, box.x));
+          const sy = Math.max(0, Math.min(video.videoHeight - 1, box.y));
+          const sw = Math.min(video.videoWidth - sx, box.w);
+          const sh = Math.min(video.videoHeight - sy, box.h);
+          if (sw > 0 && sh > 0) {
+            ctx.drawImage(video, sx, sy, sw, sh, 0, 0, cropSize, cropSize);
+          } else {
+            ctx.drawImage(video, 0, 0, cropSize, cropSize);
+          }
+        } else {
+          ctx.drawImage(video, 0, 0, cropSize, cropSize);
+        }
 
-    const faceMesh = new (window as any).FaceMesh({
-      locateFile: (file: string) =>
-        `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`,
-    })
+        canvas.toBlob((blob) => resolve(blob), 'image/jpeg', 0.85);
+      });
+    },
+    [cropSize, faceBoxRef]
+  );
 
-    faceMesh.setOptions({
-      maxNumFaces           : 1,
-      refineLandmarks       : false,
-      minDetectionConfidence: 0.5,
-      minTrackingConfidence : 0.5,
-    })
+  const stop = useCallback(() => {
+    isRunningRef.current = false;
+  }, []);
 
-    faceMesh.onResults((results: any) => {
-      if (!results.multiFaceLandmarks?.length) {
-        faceBoxRef.current = null
-        return
-      }
-      const lm    = results.multiFaceLandmarks[0]
-      const video = videoRef.current!
+  const start = useCallback(async () => {
+    if (isRunningRef.current || cameraOffRef.current) return;
+    const video = videoRef.current;
+    if (!video || video.readyState < 2 || video.videoWidth === 0) return;
+    if (!userId || !meetingId) return;
 
-      let minX = 1, minY = 1, maxX = 0, maxY = 0
-      for (const p of lm) {
-        if (p.x < minX) minX = p.x
-        if (p.y < minY) minY = p.y
-        if (p.x > maxX) maxX = p.x
-        if (p.y > maxY) maxY = p.y
-      }
-
-      const pad = 0.20
-      faceBoxRef.current = {
-        x: Math.max(0, minX - (maxX - minX) * pad) * video.videoWidth,
-        y: Math.max(0, minY - (maxY - minY) * pad) * video.videoHeight,
-        w: (maxX - minX) * (1 + pad * 2)           * video.videoWidth,
-        h: (maxY - minY) * (1 + pad * 2)           * video.videoHeight,
-      }
-    })
-
-    faceMeshRef.current   = faceMesh
-    faceMeshReady.current = true
-
-    const video = videoRef.current!
-    const detectLoop = async () => {
-      if (!faceMeshReady.current) return
-      if (video.readyState >= 2) {
-        await faceMesh.send({ image: video })
-      }
-      setTimeout(detectLoop, 500)
-    }
-    detectLoop()
-  }
-
-  // ── Capture exactly one cropped frame as Blob ────────────────────────────
-  const captureFrame = (
-    canvas: HTMLCanvasElement,
-    ctx: CanvasRenderingContext2D,
-    video: HTMLVideoElement
-  ): Promise<Blob> => {
-    return new Promise((resolve, reject) => {
-      const box = faceBoxRef.current
-      if (box) {
-        ctx.drawImage(video, box.x, box.y, box.w, box.h, 0, 0, cropSize, cropSize)
-      } else {
-        ctx.drawImage(video, 0, 0, cropSize, cropSize)
-      }
-      canvas.toBlob((blob) => {
-        if (blob) resolve(blob)
-        else reject(new Error("Failed to capture frame"))
-      }, "image/jpeg", 0.85)
-    })
-  }
-
-  // ── Main ─────────────────────────────────────────────────────────────────
-  const start = async () => {
-    if (isRunningRef.current) return
-    if (!videoRef.current) return
-
-    isRunningRef.current = true
-    await initFaceMesh()
-
-    const video  = videoRef.current
-    const canvas = document.createElement("canvas")
-    canvas.width  = cropSize
-    canvas.height = cropSize
-    const ctx = canvas.getContext("2d")!
-
-    const frames: Blob[] = []
-
-    console.log(`[DeepProcess] Starting: ${framesPerSecond} frames/sec for ${durationSeconds}s = ${framesPerSecond * durationSeconds} frames`)
-
-    // Every second → burst capture framesPerSecond frames → wait rest of second
-    for (let sec = 0; sec < durationSeconds; sec++) {
-      if (!isRunningRef.current) break
-
-      // Burst: capture framesPerSecond frames as fast as possible
-      for (let f = 0; f < framesPerSecond; f++) {
-        if (!isRunningRef.current) break
-        const frame = await captureFrame(canvas, ctx, video)
-        frames.push(frame)
-        console.log(`[DeepProcess] Frame ${frames.length}/${framesPerSecond * durationSeconds}`)
-      }
-
-      // Wait rest of the second before next burst
-      if (sec < durationSeconds - 1) {
-        await new Promise((r) => setTimeout(r, 1000))
-      }
-    }
-
-    console.log(`[DeepProcess] Captured ${frames.length} frames, sending...`)
-
-    // Send all frames as multipart form
-    const formData = new FormData()
-    formData.append("user_id",    String(userId))
-    formData.append("meeting_id", String(meetingId || 0))
-
-    frames.forEach((blob, i) => {
-      formData.append("frames", blob, `frame_${String(i).padStart(4, "0")}.jpg`)
-    })
+    isRunningRef.current = true;
 
     try {
-      const res  = await fetch(apiUrl, {
-        method: "POST",
-        body  : formData,
-      })
-      const data = await res.json()
-      console.log("[DeepProcess] Done:", data)
+      const canvas = document.createElement('canvas');
+      canvas.width = cropSize;
+      canvas.height = cropSize;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const frames: Blob[] = [];
+      const totalFrames = durationSeconds * framesPerSecond;
+      const intervalMs = Math.max(100, Math.round(1000 / framesPerSecond));
+
+      for (let i = 0; i < totalFrames; i++) {
+        if (!isRunningRef.current || cameraOffRef.current) break;
+        const currentVideo = videoRef.current;
+        if (!currentVideo || currentVideo.readyState < 2 || currentVideo.videoWidth === 0) {
+          break;
+        }
+        const frame = await captureFrame(canvas, ctx, currentVideo);
+        if (frame) frames.push(frame);
+        if (i < totalFrames - 1 && isRunningRef.current) {
+          await new Promise((r) => setTimeout(r, intervalMs));
+        }
+      }
+
+      if (!isRunningRef.current || frames.length === 0) return;
+
+      const formData = new FormData();
+      formData.append('user_id', String(userId));
+      formData.append('meeting_id', String(meetingId));
+      frames.forEach((blob, i) => {
+        formData.append('frames', blob, `frame_${String(i).padStart(4, '0')}.jpg`);
+      });
+
+      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+      await fetch(apiUrl, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        body: formData,
+      });
     } catch (err) {
-      console.error("[DeepProcess] Send failed:", err)
+      console.warn('[DeepProcess] Upload skipped/failed:', err);
+    } finally {
+      isRunningRef.current = false;
     }
+  }, [
+    videoRef,
+    apiUrl,
+    userId,
+    meetingId,
+    durationSeconds,
+    framesPerSecond,
+    cropSize,
+    captureFrame,
+  ]);
 
-    isRunningRef.current = false
-  }
+  useEffect(() => {
+    return () => {
+      stop();
+    };
+  }, [stop]);
 
-  const stop = () => {
-    isRunningRef.current = false
-  }
-
-  return { start, stop }
+  return { start, stop };
 }
