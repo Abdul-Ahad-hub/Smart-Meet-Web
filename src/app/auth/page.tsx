@@ -143,14 +143,8 @@ function AuthContent() {
   };
 
   return (
-    <div className="min-h-screen bg-surface flex flex-col px-4 py-6 relative overflow-hidden">
-      <div className="absolute top-16 left-16 w-72 h-72 bg-brand/5 rounded-full blur-3xl animate-float pointer-events-none" />
-      <div
-        className="absolute bottom-16 right-16 w-96 h-96 bg-accent-teal/5 rounded-full blur-3xl animate-float pointer-events-none"
-        style={{ animationDelay: '2s' }}
-      />
-
-      <div className="max-w-7xl w-full mx-auto mb-4 relative z-10">
+    <div className="min-h-screen bg-surface flex flex-col px-4 py-6">
+      <div className="max-w-7xl w-full mx-auto mb-4">
         <Button
           variant="ghost"
           className="text-muted-ink hover:text-brand transition-colors"
@@ -161,15 +155,15 @@ function AuthContent() {
         </Button>
       </div>
 
-      <div className="flex-1 flex items-center justify-center relative z-10 pb-8">
+      <div className="flex-1 flex items-center justify-center pb-8">
         <div className="w-full max-w-md">
-          <div className="bg-white rounded-3xl p-8 card-shadow border border-slate-200/80">
+          <div className="bg-white rounded-3xl p-8 card-shadow border border-[#E2EAE7]">
             <div className="flex items-center justify-center space-x-3 mb-7">
-              <div className="w-11 h-11 bg-gradient-royal-wine rounded-xl flex items-center justify-center shadow-sm">
+              <div className="w-11 h-11 bg-brand rounded-xl flex items-center justify-center">
                 <Video className="w-6 h-6 text-white" />
               </div>
               <span className="text-2xl font-bold text-ink">
-                Smart<span className="text-gradient">Meet</span>
+                Smart<span className="text-brand">Meet</span>
               </span>
             </div>
 
@@ -335,7 +329,7 @@ function AuthContent() {
               <Button
                 type="submit"
                 disabled={isLoading}
-                className="w-full bg-gradient-royal-wine hover:opacity-95 text-white h-11 rounded-xl font-semibold text-base shadow-lg shadow-indigo-600/20 disabled:opacity-60"
+                className="w-full bg-brand hover:bg-brand-hover text-white h-11 rounded-xl font-semibold text-base disabled:opacity-60"
               >
                 {isLoading ? (
                   <span className="flex items-center justify-center gap-2">

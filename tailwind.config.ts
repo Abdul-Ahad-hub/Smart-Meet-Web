@@ -15,27 +15,33 @@ const config: Config = {
         sans: ['var(--font-inter)', 'system-ui', '-apple-system', 'sans-serif'],
       },
       colors: {
-        // Cohesive Indigo + Teal + Slate design system
+        // Careem-inspired flat green + forest + crisp neutral palette
         brand: {
-          DEFAULT: '#4F46E5',
-          hover: '#4338CA',
-          soft: '#EEF2FF',
+          DEFAULT: '#00A651',
+          hover: '#008F45',
+          bright: '#00EB79',
+          soft: '#E9FBF1',
+        },
+        forest: {
+          DEFAULT: '#00493E',
+          hover: '#00382F',
+          soft: '#E6F2EF',
         },
         'accent-teal': {
-          DEFAULT: '#0D9488',
-          hover: '#0F766E',
-          soft: '#F0FDFA',
+          DEFAULT: '#00493E',
+          hover: '#00382F',
+          soft: '#E6F2EF',
         },
-        ink: '#0F172A',
-        surface: '#F8FAFC',
-        'muted-ink': '#475569',
+        ink: '#0B1F1A',
+        surface: '#F7F9F8',
+        'muted-ink': '#4A5D58',
 
-        // Remapped legacy palette tokens to the new Indigo + Teal + Slate system
-        'rich-black': '#0F172A',
-        'royal-blue': '#4F46E5',
-        'deep-wine': '#0D9488',
-        'alice-white': '#F8FAFC',
-        'onyx-gray': '#475569',
+        // Legacy palette aliases mapped cleanly to flat Careem tokens
+        'rich-black': '#0B1F1A',
+        'royal-blue': '#00A651',
+        'deep-wine': '#00493E',
+        'alice-white': '#F7F9F8',
+        'onyx-gray': '#4A5D58',
 
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
@@ -78,12 +84,6 @@ const config: Config = {
           '5': 'hsl(var(--chart-5))',
         },
       },
-      backgroundImage: {
-        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
-        'gradient-conic': 'conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))',
-        'gradient-royal-wine': 'linear-gradient(135deg, #4F46E5 0%, #0D9488 100%)',
-        'gradient-blue-light': 'linear-gradient(135deg, #4F46E5 0%, #6366F1 100%)',
-      },
       borderRadius: {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
@@ -100,11 +100,11 @@ const config: Config = {
         },
         float: {
           '0%, 100%': { transform: 'translateY(0px)' },
-          '50%': { transform: 'translateY(-8px)' },
+          '50%': { transform: 'translateY(-6px)' },
         },
         'pulse-glow': {
-          '0%, 100%': { boxShadow: '0 0 8px rgba(79, 70, 229, 0.35)' },
-          '50%': { boxShadow: '0 0 22px rgba(13, 148, 136, 0.55)' },
+          '0%, 100%': { boxShadow: '0 0 0 0 rgba(0, 166, 81, 0.35)' },
+          '50%': { boxShadow: '0 0 0 10px rgba(0, 166, 81, 0)' },
         },
       },
       animation: {

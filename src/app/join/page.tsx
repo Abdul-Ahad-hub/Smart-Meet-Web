@@ -303,12 +303,9 @@ function JoinMeetingContent() {
 
   if (meetingNotStarted && meetingData) {
     return (
-      <div className="min-h-screen bg-surface flex items-center justify-center px-4 relative overflow-hidden">
-        <div className="absolute top-20 left-20 w-72 h-72 bg-brand/5 rounded-full blur-3xl animate-float" />
-        <div className="absolute bottom-20 right-20 w-96 h-96 bg-accent-teal/5 rounded-full blur-3xl animate-float" />
-
-        <div className="w-full max-w-xl relative">
-          <div className="bg-white rounded-3xl p-10 card-shadow border border-slate-200/80 text-center">
+      <div className="min-h-screen bg-surface flex items-center justify-center px-4">
+        <div className="w-full max-w-xl">
+          <div className="bg-white rounded-3xl p-10 card-shadow border border-[#E2EAE7] text-center">
             <div className="w-20 h-20 bg-brand-soft rounded-2xl flex items-center justify-center mx-auto mb-6">
               <Clock className="w-10 h-10 text-brand" />
             </div>
@@ -320,8 +317,8 @@ function JoinMeetingContent() {
               <span className="font-semibold text-brand">{meetingData.name}</span> begins in
             </p>
 
-            <div className="bg-slate-50 rounded-2xl p-6 mb-6 border border-slate-200">
-              <div className="text-4xl sm:text-5xl font-bold text-gradient mb-2 tabular-nums">
+            <div className="bg-surface rounded-2xl p-6 mb-6 border border-[#E2EAE7]">
+              <div className="text-4xl sm:text-5xl font-bold text-brand mb-2 tabular-nums">
                 {timeUntilStart || '...'}
               </div>
               <p className="text-xs text-muted-ink">
@@ -339,7 +336,7 @@ function JoinMeetingContent() {
 
             <Button
               onClick={() => router.push('/main')}
-              className="w-full bg-gradient-royal-wine hover:opacity-95 text-white h-12 rounded-xl font-semibold"
+              className="w-full bg-brand hover:bg-brand-hover text-white h-12 rounded-xl font-semibold"
             >
               <ArrowLeft className="w-4 h-4 mr-2" />
               Back to Dashboard
@@ -353,18 +350,15 @@ function JoinMeetingContent() {
   const avatarUrl = getAssetUrl(userData?.ImagePath);
 
   return (
-    <div className="min-h-screen bg-surface relative overflow-hidden">
-      <div className="absolute top-20 left-20 w-72 h-72 bg-brand/5 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-20 right-20 w-96 h-96 bg-accent-teal/5 rounded-full blur-3xl pointer-events-none" />
-
-      <nav className="bg-white/90 backdrop-blur-xl border-b border-slate-200/80 sticky top-0 z-20">
+    <div className="min-h-screen bg-surface">
+      <nav className="bg-white/95 backdrop-blur-xl border-b border-[#E2EAE7] sticky top-0 z-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 bg-gradient-royal-wine rounded-xl flex items-center justify-center shadow-sm">
+            <div className="w-9 h-9 bg-brand rounded-xl flex items-center justify-center">
               <Video className="w-5 h-5 text-white" />
             </div>
             <span className="text-xl font-bold text-ink">
-              Smart<span className="text-gradient">Meet</span>
+              Smart<span className="text-brand">Meet</span>
             </span>
           </div>
           <Button
@@ -394,10 +388,10 @@ function JoinMeetingContent() {
                   className="w-full h-full object-cover transform scale-x-[-1]"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-900 via-indigo-950/40 to-slate-900">
+                <div className="w-full h-full flex items-center justify-center bg-[#0B1613]">
                   <div className="text-center">
                     <div
-                      className="w-28 h-28 bg-gradient-royal-wine rounded-full flex items-center justify-center text-white text-4xl font-bold mx-auto mb-3 ring-4 ring-white/10"
+                      className="w-28 h-28 bg-brand rounded-full flex items-center justify-center text-white text-4xl font-bold mx-auto mb-3 ring-4 ring-white/10"
                       style={
                         avatarUrl
                           ? {
@@ -507,7 +501,7 @@ function JoinMeetingContent() {
               <Button
                 onClick={handleJoinMeeting}
                 disabled={!userData || isJoining}
-                className="w-full bg-gradient-royal-wine hover:opacity-95 text-white h-12 rounded-xl font-semibold text-base shadow-lg shadow-indigo-600/20 disabled:opacity-60"
+                className="w-full bg-brand hover:bg-brand-hover text-white h-12 rounded-xl font-semibold text-base disabled:opacity-60"
               >
                 {isJoining ? (
                   <span className="flex items-center justify-center gap-2">

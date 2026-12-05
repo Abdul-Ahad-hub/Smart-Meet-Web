@@ -324,30 +324,27 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
     {
       label: 'Attendance',
       value: attendanceRate,
-      color: '#4F46E5',
-      glow: 'rgba(79, 70, 229, 0.22)',
-      bg: 'from-indigo-50/80 to-white',
-      border: 'border-indigo-200/70',
+      color: '#00A651',
+      bg: 'bg-white',
+      border: 'border-[#E2EAE7]',
       icon: <Users className="w-5 h-5 text-brand" />,
       sub: 'Average active time vs scheduled duration',
     },
     {
       label: 'Gaze & Focus',
       value: avgGazeAll,
-      color: '#0D9488',
-      glow: 'rgba(13, 148, 136, 0.22)',
-      bg: 'from-teal-50/80 to-white',
-      border: 'border-teal-200/70',
-      icon: <Eye className="w-5 h-5 text-accent-teal" />,
+      color: '#00493E',
+      bg: 'bg-white',
+      border: 'border-[#E2EAE7]',
+      icon: <Eye className="w-5 h-5 text-forest" />,
       sub: 'Average eye contact & screen focus',
     },
     {
       label: 'Posture & Presence',
       value: avgAttentionAll,
-      color: '#059669',
-      glow: 'rgba(5, 150, 105, 0.22)',
-      bg: 'from-emerald-50/80 to-white',
-      border: 'border-emerald-200/70',
+      color: '#10B981',
+      bg: 'bg-white',
+      border: 'border-[#E2EAE7]',
       icon: <Target className="w-5 h-5 text-emerald-600" />,
       sub: 'Average head posture & attentiveness',
     },
@@ -358,15 +355,11 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
   );
 
   return (
-    <div className="min-h-screen bg-surface relative overflow-hidden">
+    <div className="min-h-screen bg-surface">
       <style>{`
         @keyframes fillCircle {
           from { stroke-dashoffset: 283; }
           to { stroke-dashoffset: var(--target-offset); }
-        }
-        @keyframes pulseRing {
-          0%, 100% { transform: scale(1); opacity: 0.55; }
-          50% { transform: scale(1.06); opacity: 0.15; }
         }
         @keyframes fadeSlideUp {
           from { opacity: 0; transform: translateY(18px); }
@@ -381,7 +374,6 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
           animation-delay: var(--delay, 0s);
           stroke-dashoffset: 283;
         }
-        .pulse-ring { animation: pulseRing 2.8s ease-in-out infinite; }
         .fade-slide {
           animation: fadeSlideUp 0.5s ease forwards;
           animation-delay: var(--delay, 0s);
@@ -393,9 +385,6 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
           width: 0%;
         }
       `}</style>
-
-      <div className="absolute top-20 left-20 w-96 h-96 bg-brand/5 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-40 right-20 w-80 h-80 bg-accent-teal/5 rounded-full blur-3xl pointer-events-none" />
 
       {/* Header */}
       <header className="bg-white/90 backdrop-blur-xl border-b border-slate-200/80 sticky top-0 z-50">
@@ -538,17 +527,11 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
             return (
               <div
                 key={c.label}
-                className={`bg-gradient-to-br ${c.bg} rounded-3xl p-6 border ${c.border} card-shadow fade-slide`}
+                className={`${c.bg} rounded-3xl p-6 border ${c.border} card-shadow fade-slide`}
                 style={{ '--delay': `${0.08 + i * 0.12}s` } as React.CSSProperties}
               >
                 <div className="flex flex-col items-center">
                   <div className="relative w-32 h-32 sm:w-36 sm:h-36 mb-4">
-                    <div
-                      className="pulse-ring absolute inset-0 rounded-full"
-                      style={{
-                        background: `radial-gradient(circle, ${c.glow} 0%, transparent 70%)`,
-                      }}
-                    />
                     <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
                       <circle
                         cx="50"
@@ -632,8 +615,8 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                 </div>
               ) : engagementView === 'overview' ? (
                 <div className="space-y-5">
-                  <div className="bg-gradient-to-br from-indigo-50/80 via-white to-teal-50/80 rounded-2xl p-6 border border-indigo-100 text-center">
-                    <div className="text-5xl sm:text-6xl font-black text-gradient mb-1.5">
+                  <div className="bg-brand-soft rounded-2xl p-6 border border-brand/20 text-center">
+                    <div className="text-5xl sm:text-6xl font-black text-forest mb-1.5">
                       {avgEngagement}%
                     </div>
                     <div className="text-muted-ink font-medium text-sm sm:text-base">
@@ -682,7 +665,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                           <div className="w-7 h-7 rounded-lg bg-brand-soft flex items-center justify-center text-xs font-bold text-brand shrink-0">
                             #{i + 1}
                           </div>
-                          <div className="w-9 h-9 rounded-xl bg-gradient-royal-wine flex items-center justify-center font-bold text-white text-xs shrink-0">
+                          <div className="w-9 h-9 rounded-xl bg-brand flex items-center justify-center font-bold text-white text-xs shrink-0">
                             {getInitials(p.user.name)}
                           </div>
                           <div className="flex-1 min-w-0">
@@ -749,7 +732,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                         className="bg-slate-50/70 rounded-2xl p-4 border border-slate-200/80"
                       >
                         <div className="flex items-center space-x-3 mb-3">
-                          <div className="w-9 h-9 rounded-xl bg-gradient-royal-wine flex items-center justify-center font-bold text-white text-xs shrink-0">
+                          <div className="w-9 h-9 rounded-xl bg-brand flex items-center justify-center font-bold text-white text-xs shrink-0">
                             {getInitials(p.user.name)}
                           </div>
                           <div className="flex-1 min-w-0">
@@ -780,7 +763,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                               <div className="text-muted-ink mb-1">{label}</div>
                               <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
                                 <div
-                                  className="h-full bg-gradient-royal-wine rounded-full bar-grow"
+                                  className="h-full bg-brand rounded-full bar-grow"
                                   style={
                                     {
                                       '--bar-width': `${Math.round(val as number)}%`,
@@ -875,7 +858,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                 </p>
               </div>
               <div className="sm:text-right">
-                <div className="text-3xl font-black text-gradient">{avgEngagement}%</div>
+                <div className="text-3xl font-black text-brand">{avgEngagement}%</div>
                 <div className="text-xs text-muted-ink">Session Engagement</div>
               </div>
             </div>
@@ -902,7 +885,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                             className="w-11 h-11 rounded-2xl object-cover border border-slate-200 shrink-0"
                           />
                         ) : (
-                          <div className="w-11 h-11 bg-gradient-royal-wine rounded-2xl flex items-center justify-center shrink-0">
+                          <div className="w-11 h-11 bg-brand rounded-2xl flex items-center justify-center shrink-0">
                             <span className="font-bold text-white text-sm">
                               {getInitials(participant.user.name)}
                             </span>

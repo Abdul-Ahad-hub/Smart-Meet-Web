@@ -136,78 +136,78 @@ function StatsSidebar({
       {/* Floating collapse tab anchored cleanly at the right edge */}
       <button
         onClick={onToggle}
-        className="absolute -left-7 top-1/2 -translate-y-1/2 z-20 w-7 h-14 bg-slate-900/95 border border-slate-700/80 border-r-0 rounded-l-xl flex items-center justify-center shadow-lg hover:bg-slate-800 transition-colors"
+        className="absolute -left-7 top-1/2 -translate-y-1/2 z-20 w-7 h-14 bg-[#11221E] border border-[#1D352E] border-r-0 rounded-l-xl flex items-center justify-center shadow-lg hover:bg-[#162E28] transition-colors"
         aria-label={visible ? 'Hide analytics' : 'Show analytics'}
         title={visible ? 'Hide live analytics' : 'Show live analytics'}
       >
         {visible ? (
-          <ChevronRight size={14} className="text-slate-300" />
+          <ChevronRight size={14} className="text-[#92B5AC]" />
         ) : (
-          <ChevronLeft size={14} className="text-indigo-400" />
+          <ChevronLeft size={14} className="text-[#00EB79]" />
         )}
       </button>
 
       {/* Panel collapses cleanly to width 0 with no dead space */}
       <div
-        className={`h-full overflow-hidden border-l border-slate-800 bg-slate-900/95 transition-all duration-300 ease-out ${
+        className={`h-full overflow-hidden border-l border-[#1D352E] bg-[#11221E] transition-all duration-300 ease-out ${
           visible ? 'w-[252px]' : 'w-0 border-l-0'
         }`}
       >
         <div className="flex flex-col h-full overflow-y-auto w-[252px]">
-          <div className="px-4 py-3.5 border-b border-slate-800 flex items-center justify-between shrink-0">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-              <Activity size={13} className="text-indigo-400" />
+          <div className="px-4 py-3.5 border-b border-[#1D352E] flex items-center justify-between shrink-0">
+            <span className="text-[11px] font-semibold text-[#92B5AC] uppercase tracking-wider flex items-center gap-1.5">
+              <Activity size={13} className="text-[#00EB79]" />
               Live Analytics
             </span>
-            <span className="flex items-center gap-1.5 text-[11px] font-medium text-teal-400">
+            <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#00EB79]">
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  cameraOff ? 'bg-slate-500' : 'bg-teal-400 animate-pulse'
+                  cameraOff ? 'bg-slate-500' : 'bg-[#00EB79] animate-pulse'
                 }`}
               />
               {cameraOff ? 'Paused' : 'Live'}
             </span>
           </div>
 
-          <div className="px-4 py-4 border-b border-slate-800/80">
+          <div className="px-4 py-4 border-b border-[#1D352E]">
             <div className="flex justify-between items-baseline mb-2">
-              <span className="text-xs font-medium text-slate-300">Posture</span>
+              <span className="text-xs font-medium text-[#D7E8E3]">Posture</span>
               <span className={`text-xs font-semibold ${postureBadge.text}`}>
                 {posture}/100
               </span>
             </div>
-            <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden mb-1.5">
+            <div className="h-1.5 bg-[#1D352E] rounded-full overflow-hidden mb-1.5">
               <div
                 className={`h-full rounded-full transition-all duration-500 ${postureBadge.bar}`}
                 style={{ width: `${posture}%` }}
               />
             </div>
-            <span className="text-[11px] text-slate-400">{postureBadge.hint}</span>
+            <span className="text-[11px] text-[#92B5AC]">{postureBadge.hint}</span>
           </div>
 
-          <div className="px-4 py-4 border-b border-slate-800/80">
+          <div className="px-4 py-4 border-b border-[#1D352E]">
             <div className="flex justify-between items-baseline mb-2">
-              <span className="text-xs font-medium text-slate-300">Gaze &amp; Focus</span>
-              <span className="text-xs font-semibold text-indigo-400">{attention}/100</span>
+              <span className="text-xs font-medium text-[#D7E8E3]">Gaze &amp; Focus</span>
+              <span className="text-xs font-semibold text-[#00EB79]">{attention}/100</span>
             </div>
-            <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden mb-1.5">
+            <div className="h-1.5 bg-[#1D352E] rounded-full overflow-hidden mb-1.5">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-teal-400 transition-all duration-500"
+                className="h-full rounded-full bg-brand transition-all duration-500"
                 style={{ width: `${attention}%` }}
               />
             </div>
-            <span className="text-[11px] text-slate-400">{attentionHint}</span>
+            <span className="text-[11px] text-[#92B5AC]">{attentionHint}</span>
           </div>
 
           <div className="px-4 py-4 flex-1 space-y-3">
-            <span className="text-xs font-medium text-slate-300 block">
+            <span className="text-xs font-medium text-[#D7E8E3] block">
               Engagement Pipeline
             </span>
 
-            <div className="rounded-xl p-3.5 bg-indigo-950/50 border border-indigo-500/20">
+            <div className="rounded-xl p-3.5 bg-[#0B1613] border border-[#1D352E]">
               <div className="flex items-center gap-2 mb-2.5">
-                <span className="w-2 h-2 rounded-full bg-teal-400 animate-pulse shrink-0" />
-                <p className="text-xs font-medium text-indigo-200 leading-tight">
+                <span className="w-2 h-2 rounded-full bg-[#00EB79] animate-pulse shrink-0" />
+                <p className="text-xs font-medium text-[#D7E8E3] leading-tight">
                   {cameraOff ? 'Waiting for camera...' : 'Analyzing engagement...'}
                 </p>
               </div>
@@ -227,7 +227,7 @@ function StatsSidebar({
                         width: w,
                         height: 6,
                         borderRadius: 3,
-                        background: i % 2 === 0 ? '#6366F1' : '#14B8A6',
+                        background: i % 2 === 0 ? '#00A651' : '#00EB79',
                         opacity: cameraOff ? 0.25 : ops[i],
                         flexShrink: 0,
                       }}
@@ -236,7 +236,7 @@ function StatsSidebar({
                 </div>
               </div>
 
-              <p className="text-[11px] leading-relaxed text-slate-400">
+              <p className="text-[11px] leading-relaxed text-[#92B5AC]">
                 Full participant report is generated automatically when the host ends the session.
               </p>
             </div>
@@ -331,13 +331,13 @@ function MeetingRoom({ callId, meetingId }: { callId: string; meetingId: string 
 
   if (error) {
     return (
-      <div className="h-screen flex items-center justify-center bg-slate-950 px-4">
-        <div className="text-center max-w-md w-full p-8 bg-slate-900 rounded-2xl border border-slate-800 shadow-2xl">
+      <div className="h-screen flex items-center justify-center bg-[#0B1613] px-4">
+        <div className="text-center max-w-md w-full p-8 bg-[#11221E] rounded-2xl border border-[#1D352E] shadow-2xl">
           <div className="w-14 h-14 bg-red-500/15 border border-red-500/30 rounded-2xl flex items-center justify-center mx-auto mb-5">
             <X className="w-7 h-7 text-red-400" />
           </div>
           <h3 className="text-xl font-bold text-white mb-2">Failed to Join Meeting</h3>
-          <p className="text-sm text-slate-400 mb-6">{error}</p>
+          <p className="text-sm text-[#92B5AC] mb-6">{error}</p>
           <button
             onClick={() => window.location.reload()}
             className="w-full bg-brand hover:bg-brand-hover text-white px-6 py-3 rounded-xl font-semibold transition-colors"
@@ -351,13 +351,13 @@ function MeetingRoom({ callId, meetingId }: { callId: string; meetingId: string 
 
   if (!call) {
     return (
-      <div className="h-screen flex items-center justify-center bg-slate-950">
+      <div className="h-screen flex items-center justify-center bg-[#0B1613]">
         <div className="text-center">
-          <div className="w-16 h-16 bg-brand/15 border border-brand/30 rounded-2xl flex items-center justify-center mx-auto mb-5">
-            <Loader2 className="w-8 h-8 text-indigo-400 animate-spin" />
+          <div className="w-16 h-16 bg-[#11221E] border border-[#1D352E] rounded-2xl flex items-center justify-center mx-auto mb-5">
+            <Loader2 className="w-8 h-8 text-[#00EB79] animate-spin" />
           </div>
           <p className="text-lg font-semibold text-white mb-1">Joining meeting...</p>
-          <p className="text-sm text-slate-400">Connecting to video room</p>
+          <p className="text-sm text-[#92B5AC]">Connecting to video room</p>
         </div>
       </div>
     );
@@ -420,7 +420,7 @@ function MeetingWithChat({ meetingId }: { meetingId: string }) {
 
   return (
     <div
-      className="flex bg-[#0B1120] relative overflow-hidden"
+      className="flex bg-[#0B1613] relative overflow-hidden"
       style={{ height: '100dvh' }}
     >
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -764,7 +764,7 @@ function MeetingUI({
   }
 
   return (
-    <div className="h-full flex flex-col bg-[#0B1120] text-white">
+    <div className="h-full flex flex-col bg-[#0B1613] text-white">
       {/* Centralized audio playback for ALL remote participants (never muted when camera is off or focused) */}
       <ParticipantsAudio participants={participants} />
 
@@ -799,27 +799,27 @@ function MeetingUI({
       )}
 
       {/* Header */}
-      <header className="bg-slate-900/90 backdrop-blur-lg px-4 sm:px-6 py-3 flex justify-between items-center border-b border-slate-800/80 shrink-0">
+      <header className="bg-[#11221E] px-4 sm:px-6 py-3 flex justify-between items-center border-b border-[#1D352E] shrink-0">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 bg-gradient-to-br from-indigo-600 to-teal-600 rounded-xl flex items-center justify-center shadow-md">
+          <div className="w-9 h-9 bg-brand rounded-xl flex items-center justify-center">
             <Video className="w-4 h-4 text-white" />
           </div>
           <div>
             <h1 className="font-semibold text-sm sm:text-base text-white leading-tight">
               SmartMeet Room
             </h1>
-            <p className="text-[11px] text-slate-400 hidden sm:block">
+            <p className="text-[11px] text-[#92B5AC] hidden sm:block">
               {userRole === 'Host' ? 'Host controls active' : 'Connected'}
             </p>
           </div>
           {isLocalUserSharing && (
-            <div className="hidden sm:flex items-center gap-1.5 bg-teal-500/15 border border-teal-500/30 text-teal-300 px-2.5 py-1 rounded-lg text-xs font-medium">
+            <div className="hidden sm:flex items-center gap-1.5 bg-[#00A651]/20 border border-[#00A651]/40 text-[#00EB79] px-2.5 py-1 rounded-lg text-xs font-medium">
               <Monitor size={13} />
               Sharing screen
             </div>
           )}
           {someoneIsSharing && !isLocalUserSharing && (
-            <div className="hidden sm:flex items-center gap-1.5 bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 px-2.5 py-1 rounded-lg text-xs font-medium">
+            <div className="hidden sm:flex items-center gap-1.5 bg-[#162E28] border border-[#1D352E] text-[#D7E8E3] px-2.5 py-1 rounded-lg text-xs font-medium">
               <ScreenShare size={13} />
               {nameOf(screenSharingParticipant)} is sharing
             </div>
@@ -827,24 +827,24 @@ function MeetingUI({
         </div>
 
         <div className="flex gap-2.5 text-xs sm:text-sm">
-          <div className="flex items-center gap-2 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700/80">
-            <Clock size={14} className="text-indigo-400" />
-            <span className="font-medium text-slate-100 tabular-nums">
+          <div className="flex items-center gap-2 bg-[#162E28] px-3 py-1.5 rounded-xl border border-[#1D352E]">
+            <Clock size={14} className="text-[#00EB79]" />
+            <span className="font-medium text-white tabular-nums">
               {formatDuration(meetingDuration)}
             </span>
             {remainingSeconds !== null && (
               <span
                 className={`text-[11px] font-medium tabular-nums ${
-                  remainingSeconds <= 60 ? 'text-rose-400' : 'text-slate-400'
+                  remainingSeconds <= 60 ? 'text-rose-400' : 'text-[#92B5AC]'
                 }`}
               >
                 (-{formatDuration(remainingSeconds)})
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1.5 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700/80">
-            <Users size={14} className="text-teal-400" />
-            <span className="font-medium text-slate-100">{participants.length}</span>
+          <div className="flex items-center gap-1.5 bg-[#162E28] px-3 py-1.5 rounded-xl border border-[#1D352E]">
+            <Users size={14} className="text-[#00EB79]" />
+            <span className="font-medium text-white">{participants.length}</span>
           </div>
         </div>
       </header>
@@ -898,8 +898,8 @@ function MeetingUI({
                     className="relative bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-lg aspect-video w-40 lg:w-full shrink-0"
                   >
                     {isVideoOff ? (
-                      <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-900 via-indigo-950/40 to-slate-900">
-                        <div className="w-10 h-10 bg-gradient-to-br from-indigo-600 to-teal-600 rounded-full flex items-center justify-center shadow-md">
+                      <div className="absolute inset-0 flex items-center justify-center bg-[#11221E]">
+                        <div className="w-10 h-10 bg-brand rounded-full flex items-center justify-center">
                           <User className="w-5 h-5 text-white" />
                         </div>
                       </div>
@@ -951,9 +951,9 @@ function MeetingUI({
                   }}
                 >
                   {isVideoOff ? (
-                    <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-900 via-indigo-950/40 to-slate-900">
+                    <div className="absolute inset-0 flex items-center justify-center bg-[#11221E]">
                       <div className="text-center">
-                        <div className="w-20 h-20 sm:w-24 sm:h-24 bg-gradient-to-br from-indigo-600 to-teal-600 rounded-full flex items-center justify-center mx-auto mb-3 shadow-xl ring-4 ring-white/10">
+                        <div className="w-20 h-20 sm:w-24 sm:h-24 bg-brand rounded-full flex items-center justify-center mx-auto mb-3 ring-4 ring-white/10">
                           <span className="text-2xl sm:text-3xl font-bold text-white">
                             {nameOf(p).charAt(0).toUpperCase()}
                           </span>
@@ -1029,7 +1029,7 @@ function MeetingUI({
 
       {/* Pinned Control Bar */}
       <div
-        className="bg-slate-900/95 backdrop-blur-lg border-t border-slate-800/80 px-4 py-3.5 shrink-0"
+        className="bg-[#11221E] border-t border-[#1D352E] px-4 py-3.5 shrink-0"
         style={{ paddingBottom: 'max(0.875rem, env(safe-area-inset-bottom))' }}
       >
         <div className="flex justify-center items-center gap-2.5 sm:gap-3.5 flex-wrap">
@@ -1037,8 +1037,8 @@ function MeetingUI({
             onClick={toggleMic}
             className={`p-3.5 sm:p-4 rounded-2xl transition-all duration-150 ${
               isMute
-                ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-lg shadow-rose-600/20'
-                : 'bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700'
+                ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                : 'bg-[#162E28] hover:bg-[#1D352E] text-white border border-[#25443B]'
             }`}
             title={isMute ? 'Unmute microphone' : 'Mute microphone'}
           >
@@ -1049,8 +1049,8 @@ function MeetingUI({
             onClick={toggleCam}
             className={`p-3.5 sm:p-4 rounded-2xl transition-all duration-150 ${
               cameraOff
-                ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-lg shadow-rose-600/20'
-                : 'bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700'
+                ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                : 'bg-[#162E28] hover:bg-[#1D352E] text-white border border-[#25443B]'
             }`}
             title={cameraOff ? 'Turn on camera' : 'Turn off camera'}
           >
@@ -1061,10 +1061,10 @@ function MeetingUI({
             onClick={toggleScreenShare}
             className={`p-3.5 sm:p-4 rounded-2xl transition-all duration-150 hidden sm:flex items-center justify-center ${
               isLocalUserSharing
-                ? 'bg-teal-600 hover:bg-teal-700 text-white ring-2 ring-teal-400/50'
+                ? 'bg-brand hover:bg-brand-hover text-white ring-2 ring-[#00EB79]/60'
                 : someoneIsSharing
-                ? 'bg-slate-800/60 text-slate-500 border border-slate-800 cursor-not-allowed'
-                : 'bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700'
+                ? 'bg-[#162E28]/60 text-[#68877F] border border-[#1D352E] cursor-not-allowed'
+                : 'bg-[#162E28] hover:bg-[#1D352E] text-white border border-[#25443B]'
             }`}
             disabled={someoneIsSharing && !isLocalUserSharing}
             title={
@@ -1082,19 +1082,19 @@ function MeetingUI({
             onClick={onToggleChat}
             className={`p-3.5 sm:p-4 rounded-2xl transition-all duration-150 ${
               showChat
-                ? 'bg-brand hover:bg-brand-hover text-white shadow-lg shadow-indigo-600/25'
-                : 'bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700'
+                ? 'bg-brand hover:bg-brand-hover text-white'
+                : 'bg-[#162E28] hover:bg-[#1D352E] text-white border border-[#25443B]'
             }`}
             title="Toggle chat"
           >
             <MessageSquare size={20} />
           </button>
 
-          <div className="hidden sm:block w-px h-9 bg-slate-800 mx-1" />
+          <div className="hidden sm:block w-px h-9 bg-[#1D352E] mx-1" />
 
           <button
             onClick={leave}
-            className="px-5 py-3.5 sm:py-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm flex items-center gap-2 transition-colors shadow-lg shadow-rose-600/25"
+            className="px-5 py-3.5 sm:py-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm flex items-center gap-2 transition-colors"
             title={userRole === 'Host' ? 'End meeting' : 'Leave meeting'}
           >
             <PhoneOff size={18} />

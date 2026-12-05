@@ -355,19 +355,19 @@ export default function StreamVideoWrapper({ children, userId, meetingId }: Prop
   if (initError) {
     return (
       <div
-        className="flex items-center justify-center bg-slate-950 px-4"
+        className="flex items-center justify-center bg-[#0B1613] px-4"
         style={{ height: '100dvh' }}
       >
-        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center shadow-2xl">
+        <div className="max-w-md w-full bg-[#11221E] border border-[#1D352E] rounded-2xl p-8 text-center shadow-2xl">
           <div className="w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto mb-5">
             <AlertCircle className="w-7 h-7 text-red-400" />
           </div>
           <h2 className="text-xl font-bold text-white mb-2">Unable to Connect</h2>
-          <p className="text-sm text-slate-400 mb-6">{initError}</p>
+          <p className="text-sm text-[#92B5AC] mb-6">{initError}</p>
           <div className="flex gap-3">
             <button
               onClick={() => router.push('/main')}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-700 text-slate-200 hover:bg-slate-800 text-sm font-medium transition-colors"
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#1D352E] text-[#D7E8E3] hover:bg-[#162E28] text-sm font-medium transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
               Dashboard
@@ -388,15 +388,15 @@ export default function StreamVideoWrapper({ children, userId, meetingId }: Prop
   if (!videoClient || !chatClient) {
     return (
       <div
-        className="flex items-center justify-center bg-slate-950"
+        className="flex items-center justify-center bg-[#0B1613]"
         style={{ height: '100dvh' }}
       >
         <div className="text-center">
-          <div className="w-16 h-16 bg-brand/15 border border-brand/30 rounded-2xl flex items-center justify-center mx-auto mb-5">
-            <Loader2 className="w-8 h-8 text-indigo-400 animate-spin" />
+          <div className="w-16 h-16 bg-[#11221E] border border-[#1D352E] rounded-2xl flex items-center justify-center mx-auto mb-5">
+            <Loader2 className="w-8 h-8 text-[#00EB79] animate-spin" />
           </div>
           <p className="text-lg font-semibold text-white mb-1">Connecting to meeting...</p>
-          <p className="text-sm text-slate-400">Setting up encrypted audio, video, and chat</p>
+          <p className="text-sm text-[#92B5AC]">Setting up encrypted audio, video, and chat</p>
         </div>
       </div>
     );

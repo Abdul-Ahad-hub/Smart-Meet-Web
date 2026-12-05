@@ -61,18 +61,15 @@ export default function CreateOrganization() {
   };
 
   return (
-    <div className="min-h-screen bg-surface relative overflow-hidden">
-      <div className="absolute top-20 left-20 w-72 h-72 bg-brand/5 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-20 right-20 w-96 h-96 bg-accent-teal/5 rounded-full blur-3xl pointer-events-none" />
-
-      <nav className="bg-white/90 backdrop-blur-xl border-b border-slate-200/80 relative z-10">
+    <div className="min-h-screen bg-surface">
+      <nav className="bg-white/95 backdrop-blur-xl border-b border-[#E2EAE7]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex justify-between items-center">
           <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 bg-gradient-royal-wine rounded-xl flex items-center justify-center shadow-sm">
+            <div className="w-9 h-9 bg-brand rounded-xl flex items-center justify-center">
               <Video className="w-5 h-5 text-white" />
             </div>
             <span className="text-xl font-bold text-ink">
-              Smart<span className="text-gradient">Meet</span>
+              Smart<span className="text-brand">Meet</span>
             </span>
           </div>
 
@@ -163,7 +160,7 @@ export default function CreateOrganization() {
 
             <Button
               type="submit"
-              className="w-full bg-gradient-royal-wine hover:opacity-95 text-white h-12 rounded-xl font-semibold text-base shadow-lg shadow-indigo-600/20"
+              className="w-full bg-brand hover:bg-brand-hover text-white h-12 rounded-xl font-semibold text-base"
               disabled={!formData.name.trim() || isLoading}
             >
               {isLoading ? (

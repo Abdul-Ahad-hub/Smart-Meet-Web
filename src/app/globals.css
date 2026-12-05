@@ -4,28 +4,28 @@
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 222 47% 11%;
+    --background: 150 14% 97%;
+    --foreground: 165 48% 8%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 165 48% 8%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 243 75% 59%;
+    --popover-foreground: 165 48% 8%;
+    --primary: 149 100% 33%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 175 84% 32%;
+    --secondary: 155 20% 95%;
+    --secondary-foreground: 165 48% 8%;
+    --muted: 155 20% 95%;
+    --muted-foreground: 164 11% 33%;
+    --accent: 171 100% 14%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 98%;
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 243 75% 59%;
-    --chart-1: 243 75% 59%;
-    --chart-2: 175 84% 32%;
-    --chart-3: 199 89% 48%;
+    --border: 160 18% 90%;
+    --input: 160 18% 90%;
+    --ring: 149 100% 33%;
+    --chart-1: 149 100% 33%;
+    --chart-2: 171 100% 14%;
+    --chart-3: 151 100% 46%;
     --chart-4: 43 96% 56%;
     --chart-5: 340 75% 55%;
     --radius: 0.75rem;
@@ -41,24 +41,12 @@
 }
 
 @layer utilities {
-  .text-gradient {
-    @apply bg-gradient-royal-wine bg-clip-text text-transparent;
-  }
-
   .card-shadow {
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 10px 28px -8px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 1px 2px rgba(11, 31, 26, 0.04), 0 8px 24px -8px rgba(11, 31, 26, 0.08);
   }
 
   .card-shadow-hover {
-    box-shadow: 0 8px 24px -6px rgba(79, 70, 229, 0.14), 0 18px 36px -12px rgba(15, 23, 42, 0.12);
-  }
-
-  .glow-royal {
-    box-shadow: 0 10px 30px -5px rgba(79, 70, 229, 0.25);
-  }
-
-  .glow-wine {
-    box-shadow: 0 10px 30px -5px rgba(13, 148, 136, 0.25);
+    box-shadow: 0 8px 24px -6px rgba(0, 166, 81, 0.14), 0 16px 32px -12px rgba(11, 31, 26, 0.1);
   }
 }
 
@@ -80,7 +68,7 @@
 
 .screen-share-stage .str-video__video {
   object-fit: contain !important;
-  background-color: #0b1120 !important;
+  background-color: #0b1613 !important;
 }
 
 /* Custom scrollbar styles */
@@ -90,16 +78,16 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #f1f5f3;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #6366f1;
+  background: #00a651;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #0d9488;
+  background: #00493e;
 }
 
 /* Clean print layout for meeting report PDF export */

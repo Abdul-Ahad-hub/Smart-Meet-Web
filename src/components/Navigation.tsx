@@ -26,10 +26,10 @@ export default function Navigation() {
 
   return (
     <nav
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-200 ${
         isScrolled
-          ? 'bg-white/95 backdrop-blur-md shadow-sm border-b border-slate-200/70'
-          : 'bg-transparent'
+          ? 'bg-white/95 backdrop-blur-md shadow-sm border-b border-[#E2EAE7]'
+          : 'bg-white/80 backdrop-blur-sm border-b border-transparent'
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -38,11 +38,11 @@ export default function Navigation() {
             className="flex items-center space-x-2.5 cursor-pointer"
             onClick={() => router.push('/')}
           >
-            <div className="w-9 h-9 bg-gradient-royal-wine rounded-xl flex items-center justify-center shadow-sm">
+            <div className="w-9 h-9 bg-brand rounded-xl flex items-center justify-center">
               <Video className="w-5 h-5 text-white" />
             </div>
-            <span className="text-xl font-bold text-ink">
-              Smart<span className="text-gradient">Meet</span>
+            <span className="text-xl font-bold text-ink tracking-tight">
+              Smart<span className="text-brand">Meet</span>
             </span>
           </div>
 
@@ -74,7 +74,7 @@ export default function Navigation() {
                   Logout
                 </button>
                 <Button
-                  className="bg-brand hover:bg-brand-hover text-white px-5 py-2 rounded-xl font-semibold shadow-sm"
+                  className="bg-brand hover:bg-brand-hover text-white px-5 py-2 rounded-xl font-semibold"
                   onClick={() => router.push('/main')}
                 >
                   My Organizations
@@ -82,7 +82,7 @@ export default function Navigation() {
               </>
             ) : (
               <Button
-                className="bg-gradient-royal-wine hover:opacity-95 text-white px-5 py-2 rounded-xl font-semibold shadow-sm"
+                className="bg-brand hover:bg-brand-hover text-white px-5 py-2 rounded-xl font-semibold"
                 onClick={() => router.push('/auth')}
               >
                 Login
@@ -91,7 +91,7 @@ export default function Navigation() {
           </div>
 
           <button
-            className="md:hidden p-2 rounded-xl text-muted-ink hover:text-brand hover:bg-slate-100 transition-colors"
+            className="md:hidden p-2 rounded-xl text-muted-ink hover:text-brand hover:bg-surface transition-colors"
             onClick={() => setIsMobileMenuOpen((v) => !v)}
             aria-label="Toggle menu"
           >
@@ -100,7 +100,7 @@ export default function Navigation() {
         </div>
 
         {isMobileMenuOpen && (
-          <div className="md:hidden bg-white shadow-xl rounded-2xl border border-slate-200 mt-2 p-5 space-y-3">
+          <div className="md:hidden bg-white shadow-xl rounded-2xl border border-[#E2EAE7] mt-2 p-5 space-y-3">
             <a
               href="#howwork"
               onClick={() => setIsMobileMenuOpen(false)}
@@ -123,7 +123,7 @@ export default function Navigation() {
               Contact
             </a>
             {isLoggedIn ? (
-              <div className="pt-2 space-y-2 border-t border-slate-100">
+              <div className="pt-2 space-y-2 border-t border-[#E2EAE7]">
                 <Button
                   className="w-full bg-brand hover:bg-brand-hover text-white rounded-xl font-semibold"
                   onClick={() => {
@@ -135,7 +135,7 @@ export default function Navigation() {
                 </Button>
                 <Button
                   variant="outline"
-                  className="w-full border-slate-200 text-rose-600 rounded-xl font-semibold"
+                  className="w-full border-[#E2EAE7] text-rose-600 rounded-xl font-semibold"
                   onClick={handleLogout}
                 >
                   Logout
@@ -143,7 +143,7 @@ export default function Navigation() {
               </div>
             ) : (
               <Button
-                className="w-full bg-gradient-royal-wine text-white rounded-xl font-semibold"
+                className="w-full bg-brand hover:bg-brand-hover text-white rounded-xl font-semibold"
                 onClick={() => {
                   setIsMobileMenuOpen(false);
                   router.push('/auth');

@@ -240,23 +240,20 @@ export default function MainHub() {
     ownOrganizations.length === 0 && memberOrganizations.length === 0;
 
   return (
-    <div className="min-h-screen bg-surface relative overflow-hidden">
-      <div className="absolute top-20 left-20 w-96 h-96 bg-brand/5 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-40 right-20 w-80 h-80 bg-accent-teal/5 rounded-full blur-3xl pointer-events-none" />
-
+    <div className="min-h-screen bg-surface">
       {/* Navbar */}
-      <nav className="bg-white/90 backdrop-blur-xl border-b border-slate-200/80 sticky top-0 z-50">
+      <nav className="bg-white/95 backdrop-blur-xl border-b border-[#E2EAE7] sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div
               className="flex items-center space-x-3 flex-shrink-0 cursor-pointer"
               onClick={() => router.push('/')}
             >
-              <div className="w-9 h-9 bg-gradient-royal-wine rounded-xl flex items-center justify-center shadow-sm">
+              <div className="w-9 h-9 bg-brand rounded-xl flex items-center justify-center">
                 <Video className="w-5 h-5 text-white" />
               </div>
               <span className="text-xl font-bold text-ink">
-                Smart<span className="text-gradient">Meet</span>
+                Smart<span className="text-brand">Meet</span>
               </span>
             </div>
 
@@ -291,7 +288,7 @@ export default function MainHub() {
 
               <div className="relative">
                 <button
-                  className="w-10 h-10 bg-gradient-royal-wine rounded-xl flex items-center justify-center text-white font-semibold shadow-sm hover:opacity-95 transition-opacity"
+                  className="w-10 h-10 bg-brand rounded-xl flex items-center justify-center text-white font-semibold hover:bg-brand-hover transition-colors"
                   onClick={() => setShowProfileMenu((v) => !v)}
                   aria-label="Account menu"
                 >
@@ -318,7 +315,7 @@ export default function MainHub() {
 
             <div className="flex lg:hidden items-center space-x-2">
               <button
-                className="w-9 h-9 bg-gradient-royal-wine rounded-xl flex items-center justify-center text-white font-semibold"
+                className="w-9 h-9 bg-brand rounded-xl flex items-center justify-center text-white font-semibold"
                 onClick={() => setShowProfileMenu((v) => !v)}
               >
                 {data?.name?.[0]?.toUpperCase() || 'U'}
@@ -449,7 +446,7 @@ export default function MainHub() {
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
                 <Button
-                  className="bg-gradient-royal-wine hover:opacity-95 text-white px-6 h-12 rounded-xl font-semibold shadow-lg shadow-indigo-600/20"
+                  className="bg-brand hover:bg-brand-hover text-white px-6 h-12 rounded-xl font-semibold"
                   onClick={() => router.push('/create-organization')}
                 >
                   <Plus className="w-4 h-4 mr-2" />
