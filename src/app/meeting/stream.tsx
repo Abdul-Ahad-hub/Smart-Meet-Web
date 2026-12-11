@@ -1,6 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState, ReactNode, createContext, useContext, useCallback } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useMemo,
+  ReactNode,
+  createContext,
+  useContext,
+  useCallback,
+} from 'react';
 import { StreamVideo, StreamVideoClient } from '@stream-io/video-react-sdk';
 import '@stream-io/video-react-sdk/dist/css/styles.css';
 import { StreamChat } from 'stream-chat';
@@ -10,36 +19,50 @@ import { API_PREFIX, getAssetUrl } from '@/constants/api';
 import { parseTimestamp } from '@/lib/engagement';
 import { AlertCircle, ArrowLeft, Loader2, RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import type { FaceBoundingBox } from '@/mediapipe/FaceMesh';
+import {
+  loadFaceMeshScript,
+  type FaceBoundingBox,
+  type FaceMeshScores,
+} from '@/mediapipe/FaceMesh';
 
 export const STREAM_API_KEY = process.env.NEXT_PUBLIC_STREAM_KEY;
 
+type ScoreListener = (scores: FaceMeshScores) => void;
+
+const EMPTY_SCORES: FaceMeshScores = { attention: 0, posture: 0, hasFace: false };
+
 interface MeetingDataContextType {
-  posture: number;
-  attention: number;
   meetingTotalDuration: number; // in seconds
   meetingStartTime: number; // epoch ms
+  meetingName: string;
   userRole: string | null;
   videoRef: React.RefObject<HTMLVideoElement | null>;
   faceBoxRef: React.MutableRefObject<FaceBoundingBox | null>;
-  onScores: (scores: { attention: number; posture: number }) => void;
+  subscribeScores: (cb: ScoreListener) => () => void;
+  getLatestScores: () => FaceMeshScores;
+  onScores: (scores: FaceMeshScores) => void;
+  syncCameraState: (isOn: boolean) => Promise<void>;
   notifyCameraOff: () => Promise<void>;
   notifyCameraOn: () => Promise<void>;
   leaveSession: () => Promise<void>;
+  markEndedRemotely: () => void;
 }
 
 const MeetingDataContext = createContext<MeetingDataContextType>({
-  posture: 0,
-  attention: 0,
   meetingTotalDuration: 0,
   meetingStartTime: 0,
+  meetingName: 'SmartMeet Room',
   userRole: null,
   videoRef: { current: null },
   faceBoxRef: { current: null },
+  subscribeScores: () => () => {},
+  getLatestScores: () => EMPTY_SCORES,
   onScores: () => {},
+  syncCameraState: async () => {},
   notifyCameraOff: async () => {},
   notifyCameraOn: async () => {},
   leaveSession: async () => {},
+  markEndedRemotely: () => {},
 });
 
 export const useMeetingData = () => useContext(MeetingDataContext);
@@ -61,68 +84,108 @@ export default function StreamVideoWrapper({ children, userId, meetingId }: Prop
   const [userRole, setUserRole] = useState<string | null>(null);
   const [meetingTotalDuration, setMeetingTotalDuration] = useState(0);
   const [meetingStartTime, setMeetingStartTime] = useState(0);
-
-  const [posture, setPosture] = useState(0);
-  const [attention, setAttention] = useState(0);
+  const [meetingName, setMeetingName] = useState('SmartMeet Room');
 
   const tokenRef = useRef<string | null>(null);
   const userIdRef = useRef<number | null>(null);
   const userRoleRef = useRef<string | null>(null);
   const metricsIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const cameraOnRef = useRef(true);
+  const initialMetricTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cameraOnRef = useRef(false);
   const leftExplicitlyRef = useRef(false);
+  const firstFaceMetricSentRef = useRef(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const faceBoxRef = useRef<FaceBoundingBox | null>(null);
-  const scoresRef = useRef({ attention: 0, posture: 0 });
-  const hasReceivedScoreRef = useRef(false);
+  const scoresRef = useRef<FaceMeshScores>(EMPTY_SCORES);
+  const scoreListenersRef = useRef<Set<ScoreListener>>(new Set());
 
-  const onScores = useCallback((scores: { attention: number; posture: number }) => {
-    scoresRef.current = scores;
-    hasReceivedScoreRef.current = true;
-    setAttention(Math.round(scores.attention));
-    setPosture(Math.round(scores.posture));
+  const emitScores = useCallback((next: FaceMeshScores) => {
+    scoresRef.current = next;
+    scoreListenersRef.current.forEach((cb) => cb(next));
   }, []);
 
+  const subscribeScores = useCallback((cb: ScoreListener) => {
+    scoreListenersRef.current.add(cb);
+    return () => {
+      scoreListenersRef.current.delete(cb);
+    };
+  }, []);
+
+  const getLatestScores = useCallback(() => scoresRef.current, []);
+
   const stopMetricsLoop = useCallback(() => {
+    if (initialMetricTimerRef.current) {
+      clearTimeout(initialMetricTimerRef.current);
+      initialMetricTimerRef.current = null;
+    }
     if (metricsIntervalRef.current) {
       clearInterval(metricsIntervalRef.current);
       metricsIntervalRef.current = null;
     }
   }, []);
 
-  const sendMetrics = useCallback(async () => {
-    if (!cameraOnRef.current || !hasReceivedScoreRef.current) return;
-    const token = tokenRef.current;
-    const id = userIdRef.current;
-    if (!token || !id) return;
+  const sendMetrics = useCallback(
+    async (windowSec = 5) => {
+      if (leftExplicitlyRef.current) return;
+      const token = tokenRef.current;
+      const id = userIdRef.current;
+      if (!token || !id) return;
 
-    const attentionVal = scoresRef.current.attention;
-    const postureVal = scoresRef.current.posture;
+      const latest = scoresRef.current;
+      const camActive = cameraOnRef.current;
 
-    try {
-      await fetch(`${API_PREFIX}/api/metrics`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          meetingId,
-          userId: id,
-          attention: attentionVal,
-          posture: postureVal,
-          window: 5,
-        }),
-      });
-    } catch (err) {
-      console.warn('Metrics update failed', err);
-    }
-  }, [meetingId]);
+      try {
+        const res = await fetch(`${API_PREFIX}/api/metrics`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            meetingId,
+            userId: id,
+            attention: latest.attention,
+            posture: latest.posture,
+            cameraOn: camActive,
+            hasFace: camActive && latest.hasFace,
+            window: windowSec,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          if (data?.ended) {
+            leftExplicitlyRef.current = true;
+            stopMetricsLoop();
+          }
+        }
+      } catch (err) {
+        console.warn('Metrics update failed', err);
+      }
+    },
+    [meetingId, stopMetricsLoop]
+  );
+
+  const onScores = useCallback(
+    (scores: FaceMeshScores) => {
+      emitScores(scores);
+      if (scores.hasFace && cameraOnRef.current && !firstFaceMetricSentRef.current) {
+        firstFaceMetricSentRef.current = true;
+        sendMetrics(2);
+      }
+    },
+    [emitScores, sendMetrics]
+  );
 
   const startMetricsLoop = useCallback(() => {
     if (metricsIntervalRef.current) return;
-    metricsIntervalRef.current = setInterval(sendMetrics, 5000);
+    // Record initial presence/attendance heartbeat early after joining
+    initialMetricTimerRef.current = setTimeout(() => {
+      sendMetrics(2);
+    }, 2000);
+    metricsIntervalRef.current = setInterval(() => {
+      sendMetrics(5);
+    }, 5000);
   }, [sendMetrics]);
 
   useEffect(() => {
@@ -131,6 +194,8 @@ export default function StreamVideoWrapper({ children, userId, meetingId }: Prop
     let cancelled = false;
     let activeVideoClient: StreamVideoClient | null = null;
     let activeChatClient: StreamChat | null = null;
+    leftExplicitlyRef.current = false;
+    firstFaceMetricSentRef.current = false;
 
     const init = async () => {
       setInitError(null);
@@ -146,47 +211,19 @@ export default function StreamVideoWrapper({ children, userId, meetingId }: Prop
       }
       tokenRef.current = appToken;
 
-      const gqlRes = await fetch(`${API_PREFIX}/graphql`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${appToken}`,
-        },
-        body: JSON.stringify({ query: `{ getUserbyId { id name ImagePath role } }` }),
-      });
-      const gqlJson = await gqlRes.json();
-      if (gqlJson.errors || !gqlJson.data?.getUserbyId) {
-        throw new Error(gqlJson.errors?.[0]?.message || 'Failed to load user profile');
+      // Preload FaceMesh script right away in parallel with meeting join
+      loadFaceMeshScript().catch(() => {});
+
+      let initialCameraOn = false;
+      try {
+        const prefRaw = sessionStorage.getItem('meetingPreferences');
+        if (prefRaw) {
+          initialCameraOn = Boolean(JSON.parse(prefRaw).videoEnabled);
+        }
+      } catch {
+        // ignore malformed preferences
       }
-      const user = gqlJson.data.getUserbyId;
-
-      const meetingRes = await fetch(`${API_PREFIX}/graphql`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${appToken}`,
-        },
-        body: JSON.stringify({
-          query: `{ getMeetingById(id: ${Number(meetingId)}) { id hostId meetingDuration startTime } }`,
-        }),
-      });
-      const meetingJson = await meetingRes.json();
-      if (meetingJson.errors || !meetingJson.data?.getMeetingById) {
-        throw new Error(meetingJson.errors?.[0]?.message || 'Meeting not found or access denied');
-      }
-      const meeting = meetingJson.data.getMeetingById;
-
-      if (cancelled) return;
-
-      const role = meeting.hostId === user.id ? 'Host' : 'User';
-      userIdRef.current = user.id;
-      userRoleRef.current = role;
-      setUserIdNumber(user.id);
-      setUserRole(role);
-      setMeetingTotalDuration((Number(meeting.meetingDuration) || 30) * 60);
-
-      const parsedStart = parseTimestamp(meeting.startTime);
-      setMeetingStartTime(Number.isNaN(parsedStart) ? Date.now() : parsedStart);
+      cameraOnRef.current = initialCameraOn;
 
       const joinRes = await fetch(`${API_PREFIX}/api/JoinMeeting`, {
         method: 'POST',
@@ -194,7 +231,10 @@ export default function StreamVideoWrapper({ children, userId, meetingId }: Prop
           'Content-Type': 'application/json',
           Authorization: `Bearer ${appToken}`,
         },
-        body: JSON.stringify({ meetingId: Number(meetingId) }),
+        body: JSON.stringify({
+          meetingId: Number(meetingId),
+          cameraOn: initialCameraOn,
+        }),
       });
       if (!joinRes.ok) {
         const errBody = await joinRes.json().catch(() => ({}));
@@ -202,11 +242,26 @@ export default function StreamVideoWrapper({ children, userId, meetingId }: Prop
       }
 
       const payload = await joinRes.json();
-      if (!payload?.token) {
-        throw new Error('Stream authentication token was not returned by the server');
+      if (!payload?.token || !payload?.user) {
+        throw new Error('Meeting session data was not returned by the server');
       }
 
       if (cancelled) return;
+
+      const { user, meeting, token: streamToken } = payload;
+      const resolvedUserId = Number(user.id);
+      const role = user.isHost ? 'Host' : 'User';
+      userIdRef.current = resolvedUserId;
+      userRoleRef.current = role;
+      setUserIdNumber(resolvedUserId);
+      setUserRole(role);
+
+      if (meeting) {
+        setMeetingTotalDuration((Number(meeting.meetingDuration) || 30) * 60);
+        const parsedStart = parseTimestamp(meeting.startTime);
+        setMeetingStartTime(Number.isNaN(parsedStart) ? Date.now() : parsedStart);
+        if (meeting.name) setMeetingName(meeting.name);
+      }
 
       const cleanImage = getAssetUrl(user.ImagePath) ?? undefined;
       const streamUser = {
@@ -218,7 +273,7 @@ export default function StreamVideoWrapper({ children, userId, meetingId }: Prop
       const vClient = StreamVideoClient.getOrCreateInstance({
         apiKey: STREAM_API_KEY,
         user: streamUser,
-        token: payload.token,
+        token: streamToken,
       });
 
       const cClient = StreamChat.getInstance(STREAM_API_KEY);
@@ -226,7 +281,9 @@ export default function StreamVideoWrapper({ children, userId, meetingId }: Prop
         if (cClient.userID) {
           await cClient.disconnectUser().catch(() => {});
         }
-        await cClient.connectUser(streamUser, payload.token);
+        await cClient.connectUser(streamUser, streamToken).catch((chatErr) => {
+          console.warn('Stream chat connection warning:', chatErr);
+        });
       }
 
       if (cancelled) {
@@ -259,9 +316,7 @@ export default function StreamVideoWrapper({ children, userId, meetingId }: Prop
 
   const notifyCameraOff = useCallback(async () => {
     cameraOnRef.current = false;
-    hasReceivedScoreRef.current = false;
-    setAttention(0);
-    setPosture(0);
+    emitScores(EMPTY_SCORES);
     const token = tokenRef.current;
     if (!token || !userIdRef.current) return;
     try {
@@ -276,7 +331,7 @@ export default function StreamVideoWrapper({ children, userId, meetingId }: Prop
     } catch (err) {
       console.warn('Camera off API call failed', err);
     }
-  }, [meetingId]);
+  }, [meetingId, emitScores]);
 
   const notifyCameraOn = useCallback(async () => {
     cameraOnRef.current = true;
@@ -296,7 +351,24 @@ export default function StreamVideoWrapper({ children, userId, meetingId }: Prop
     }
   }, [meetingId]);
 
+  const syncCameraState = useCallback(
+    async (isOn: boolean) => {
+      if (isOn) {
+        await notifyCameraOn();
+      } else {
+        await notifyCameraOff();
+      }
+    },
+    [notifyCameraOn, notifyCameraOff]
+  );
+
+  const markEndedRemotely = useCallback(() => {
+    leftExplicitlyRef.current = true;
+    stopMetricsLoop();
+  }, [stopMetricsLoop]);
+
   const leaveSession = useCallback(async () => {
+    if (leftExplicitlyRef.current) return;
     leftExplicitlyRef.current = true;
     stopMetricsLoop();
     const token = tokenRef.current || localStorage.getItem('token');
@@ -317,7 +389,7 @@ export default function StreamVideoWrapper({ children, userId, meetingId }: Prop
     }
   }, [meetingId, stopMetricsLoop]);
 
-  // Keep global handlers in sync for any legacy callers & handle abrupt tab close
+  // Keep global handlers in sync & flush participant state on abrupt tab close
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const win = window as Window & {
@@ -351,6 +423,39 @@ export default function StreamVideoWrapper({ children, userId, meetingId }: Prop
       window.removeEventListener('pagehide', handlePageHide);
     };
   }, [userIdNumber, meetingId, leaveSession, notifyCameraOff, notifyCameraOn]);
+
+  const contextValue = useMemo<MeetingDataContextType>(
+    () => ({
+      meetingTotalDuration,
+      meetingStartTime,
+      meetingName,
+      userRole,
+      videoRef,
+      faceBoxRef,
+      subscribeScores,
+      getLatestScores,
+      onScores,
+      syncCameraState,
+      notifyCameraOff,
+      notifyCameraOn,
+      leaveSession,
+      markEndedRemotely,
+    }),
+    [
+      meetingTotalDuration,
+      meetingStartTime,
+      meetingName,
+      userRole,
+      subscribeScores,
+      getLatestScores,
+      onScores,
+      syncCameraState,
+      notifyCameraOff,
+      notifyCameraOn,
+      leaveSession,
+      markEndedRemotely,
+    ]
+  );
 
   if (initError) {
     return (
@@ -403,21 +508,7 @@ export default function StreamVideoWrapper({ children, userId, meetingId }: Prop
   }
 
   return (
-    <MeetingDataContext.Provider
-      value={{
-        posture,
-        attention,
-        meetingTotalDuration,
-        meetingStartTime,
-        userRole,
-        videoRef,
-        faceBoxRef,
-        onScores,
-        notifyCameraOff,
-        notifyCameraOn,
-        leaveSession,
-      }}
-    >
+    <MeetingDataContext.Provider value={contextValue}>
       <Chat client={chatClient} theme="str-chat__theme-light">
         <StreamVideo client={videoClient}>{children}</StreamVideo>
       </Chat>

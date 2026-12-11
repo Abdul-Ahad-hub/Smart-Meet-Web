@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 export interface FaceMeshScores {
   attention: number;
   posture: number;
+  hasFace: boolean;
 }
 
 export interface FaceBoundingBox {
@@ -25,7 +26,7 @@ interface FaceMeshResults {
 interface FaceMeshInstance {
   setOptions(options: Record<string, unknown>): void;
   onResults(callback: (results: FaceMeshResults) => void): void;
-  send(input: { image: HTMLVideoElement }): Promise<void>;
+  send(input: { image: HTMLVideoElement | HTMLCanvasElement }): Promise<void>;
   close(): void;
 }
 
@@ -86,7 +87,7 @@ export default function useFaceMesh(
   useEffect(() => {
     if (!enabled) {
       if (faceBoxRef) faceBoxRef.current = null;
-      onScoresRef.current?.({ attention: 0, posture: 0 });
+      onScoresRef.current?.({ attention: 0, posture: 0, hasFace: false });
       return;
     }
 
@@ -94,6 +95,11 @@ export default function useFaceMesh(
     let rafId: number | null = null;
     let faceMeshInstance: FaceMeshInstance | null = null;
     let sending = false;
+
+    const inputCanvas = document.createElement('canvas');
+    inputCanvas.width = 320;
+    inputCanvas.height = 240;
+    const inputCtx = inputCanvas.getContext('2d', { willReadFrequently: false });
 
     const init = async () => {
       await loadFaceMeshScript();
@@ -110,7 +116,7 @@ export default function useFaceMesh(
 
       faceMesh.setOptions({
         maxNumFaces: 1,
-        refineLandmarks: true,
+        refineLandmarks: false,
         minDetectionConfidence: 0.5,
         minTrackingConfidence: 0.5,
       });
@@ -120,7 +126,7 @@ export default function useFaceMesh(
 
         if (!results.multiFaceLandmarks?.length) {
           if (faceBoxRef) faceBoxRef.current = null;
-          onScoresRef.current?.({ attention: 0, posture: 0 });
+          onScoresRef.current?.({ attention: 0, posture: 0, hasFace: false });
           return;
         }
 
@@ -181,11 +187,11 @@ export default function useFaceMesh(
           Math.round(tiltScore * 0.5 + pitchScore * 0.5) + 15
         );
 
-        onScoresRef.current?.({ attention, posture });
+        onScoresRef.current?.({ attention, posture, hasFace: true });
       });
 
       let lastSent = 0;
-      const INTERVAL_MS = 250;
+      const INTERVAL_MS = 400;
 
       const processFrame = async () => {
         if (!isRunning) return;
@@ -193,6 +199,7 @@ export default function useFaceMesh(
         const now = Date.now();
         const video = videoRef.current;
         if (
+          !document.hidden &&
           !sending &&
           video &&
           video.readyState >= 2 &&
@@ -203,7 +210,12 @@ export default function useFaceMesh(
           lastSent = now;
           sending = true;
           try {
-            await faceMesh.send({ image: video });
+            if (inputCtx) {
+              inputCtx.drawImage(video, 0, 0, inputCanvas.width, inputCanvas.height);
+              await faceMesh.send({ image: inputCanvas });
+            } else {
+              await faceMesh.send({ image: video });
+            }
           } catch {
             // Keep loop alive on transient frame decode errors
           } finally {

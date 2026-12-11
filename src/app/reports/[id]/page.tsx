@@ -90,7 +90,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
       }
 
       try {
-        const query = `query { getMeetingById(id: ${meetingId}) { id name description organizationId startTime daily weekly EnableEngagement Engagment meetingDuration meetingLink hostId participants { id meetingId userId totalActiveSeconds avgAttention avgGaze avgFace firstJoinTime lastLeaveTime user { id name ImagePath } } } }`;
+        const query = `query { getMeetingById(id: ${meetingId}) { id name description organizationId startTime daily weekly EnableEngagement Engagment meetingDuration meetingLink hostId organization { totalParticipants } participants { id meetingId userId totalActiveSeconds avgAttention avgGaze avgFace firstJoinTime lastLeaveTime user { id name ImagePath } } } }`;
         const res = await axios.post(
           `${API_PREFIX}/graphql`,
           { query },
@@ -114,6 +114,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
 
         setMeeting(data.getMeetingById);
         setParticipants(data.getMeetingById.participants || []);
+        setExpectedParticipants(data.getMeetingById.organization?.totalParticipants || 0);
       } catch (err) {
         console.error('fetchReport error', err);
         setErrorMsg('Failed to fetch meeting report. Please sign in and try again.');
@@ -123,29 +124,6 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
     };
     fetchReport();
   }, [meetingId]);
-
-  useEffect(() => {
-    if (!meeting?.organizationId) return;
-    const fetchOrgParticipants = async () => {
-      try {
-        const query = `{ getOrganizationbyId(id: ${meeting.organizationId}) { totalParticipants } }`;
-        const res = await axios.post(
-          `${API_PREFIX}/graphql`,
-          { query },
-          {
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${localStorage.getItem('token')}`,
-            },
-          }
-        );
-        setExpectedParticipants(res.data?.data?.getOrganizationbyId?.totalParticipants || 0);
-      } catch (err) {
-        console.warn('fetchOrgParticipants warning', err);
-      }
-    };
-    fetchOrgParticipants();
-  }, [meeting?.organizationId]);
 
   useEffect(() => {
     if (!loading && meeting) {
@@ -755,25 +733,25 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
 
                         <div className="grid grid-cols-3 gap-2 text-xs">
                           {[
-                            ['Gaze & Focus', p.avgGaze],
-                            ['Posture', p.avgAttention],
-                            ['Facial AI', p.avgFace],
-                          ].map(([label, val]) => (
-                            <div key={label as string} className="text-center">
+                            { label: 'Gaze & Focus', val: p.avgGaze, isDeep: false },
+                            { label: 'Posture', val: p.avgAttention, isDeep: false },
+                            { label: 'Deep AI', val: p.avgFace, isDeep: true },
+                          ].map(({ label, val, isDeep }) => (
+                            <div key={label} className="text-center">
                               <div className="text-muted-ink mb-1">{label}</div>
                               <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
                                 <div
                                   className="h-full bg-brand rounded-full bar-grow"
                                   style={
                                     {
-                                      '--bar-width': `${Math.round(val as number)}%`,
+                                      '--bar-width': `${Math.round(val || 0)}%`,
                                       '--delay': `${0.2 + i * 0.05}s`,
                                     } as React.CSSProperties
                                   }
                                 />
                               </div>
                               <div className="font-semibold text-ink mt-1">
-                                {Math.round(val as number)}%
+                                {isDeep && (!val || val <= 0) ? 'Standby' : `${Math.round(val || 0)}%`}
                               </div>
                             </div>
                           ))}
@@ -947,17 +925,17 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
 
                     <div className="grid grid-cols-3 gap-2 text-xs mb-4">
                       {[
-                        ['Gaze & Focus', participant.avgGaze, 'text-brand'],
-                        ['Posture', participant.avgAttention, 'text-accent-teal'],
-                        ['Facial AI', participant.avgFace, 'text-emerald-600'],
-                      ].map(([label, val, colorCls]) => (
+                        { label: 'Gaze & Focus', val: participant.avgGaze, colorCls: 'text-brand', isDeep: false },
+                        { label: 'Posture', val: participant.avgAttention, colorCls: 'text-accent-teal', isDeep: false },
+                        { label: 'Deep AI', val: participant.avgFace, colorCls: 'text-emerald-600', isDeep: true },
+                      ].map(({ label, val, colorCls, isDeep }) => (
                         <div
-                          key={label as string}
+                          key={label}
                           className="text-center bg-white rounded-xl p-2 border border-slate-100"
                         >
                           <div className="text-[11px] text-muted-ink mb-0.5">{label}</div>
                           <div className={`font-bold ${colorCls}`}>
-                            {Math.round((val as number) || 0)}%
+                            {isDeep && (!val || val <= 0) ? 'Standby' : `${Math.round(val || 0)}%`}
                           </div>
                         </div>
                       ))}
@@ -1031,7 +1009,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
               },
               {
                 icon: <Eye className="w-5 h-5 text-brand" />,
-                bg: 'bg-indigo-50/70 border-indigo-200/70',
+                bg: 'bg-brand-soft border-brand/20',
                 title:
                   meetingDurationMinutes > 60
                     ? 'Consider Shorter Sessions'

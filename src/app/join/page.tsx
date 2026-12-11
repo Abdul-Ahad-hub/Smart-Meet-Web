@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '../context/AuthContext';
 import { API_PREFIX, getAssetUrl } from '@/constants/api';
 import { parseTimestamp } from '@/lib/engagement';
+import { loadFaceMeshScript } from '@/mediapipe/FaceMesh';
 import Loader from '@/components/ui/loader';
 
 interface UserData {
@@ -60,6 +61,10 @@ function JoinMeetingContent() {
 
   const streamRef = useRef<MediaStream | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    loadFaceMeshScript().catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (authLoading) return;
@@ -158,43 +163,51 @@ function JoinMeetingContent() {
         return;
       }
 
-      const userRes = await fetch(`${API_PREFIX}/graphql`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${appToken}`,
-        },
-        body: JSON.stringify({ query: `{ getUserbyId { id name email ImagePath } }` }),
-      });
-
-      const userJson = await userRes.json();
-      if (userJson.errors || !userJson.data?.getUserbyId) {
-        setError('Failed to load user profile');
-        return;
-      }
-      const user = userJson.data.getUserbyId;
-      setUserData(user);
-
-      const orgRes = await fetch(`${API_PREFIX}/graphql`, {
+      const gqlRes = await fetch(`${API_PREFIX}/graphql`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${appToken}`,
         },
         body: JSON.stringify({
-          query: `{ getOrganizationbyId(id: ${Number(organizationId)}) { ownerId members { id user { id } } } }`,
+          query: `{
+            getUserbyId { id name email ImagePath }
+            getOrganizationbyId(id: ${Number(organizationId)}) {
+              ownerId
+              members { id user { id } }
+            }
+            getMeetingById(id: ${Number(meetingId)}) {
+              id name startTime meetingDuration
+              organization { name }
+            }
+          }`,
         }),
       });
 
-      const orgJson = await orgRes.json();
-      if (orgJson.errors || !orgJson.data?.getOrganizationbyId) {
-        setError('Organization not found or access denied');
+      const gqlJson = await gqlRes.json();
+      const user = gqlJson.data?.getUserbyId;
+      if (!user) {
+        setError(gqlJson.errors?.[0]?.message || 'Failed to load user profile');
+        return;
+      }
+      setUserData(user);
+
+      const org = gqlJson.data?.getOrganizationbyId;
+      if (!org) {
+        const forbidden = gqlJson.errors?.some(
+          (e: { extensions?: { code?: string }; message?: string }) =>
+            e?.extensions?.code === 'FORBIDDEN' || /denied|not found/i.test(e?.message || '')
+        );
+        if (forbidden) {
+          setNotAuthorized(true);
+        } else {
+          setError('Organization not found or access denied');
+        }
         return;
       }
 
-      const org = orgJson.data.getOrganizationbyId;
       const isOwner = org.ownerId === user.id;
-      const isMember = org.members.some(
+      const isMember = org.members?.some(
         (m: { user: { id: number } }) => m.user.id === user.id
       );
 
@@ -203,24 +216,12 @@ function JoinMeetingContent() {
         return;
       }
 
-      const meetingRes = await fetch(`${API_PREFIX}/graphql`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${appToken}`,
-        },
-        body: JSON.stringify({
-          query: `{ getMeetingById(id: ${Number(meetingId)}) { id name startTime meetingDuration organization { name } } }`,
-        }),
-      });
-
-      const meetingJson = await meetingRes.json();
-      if (meetingJson.errors || !meetingJson.data?.getMeetingById) {
+      const meeting = gqlJson.data?.getMeetingById;
+      if (!meeting) {
         setError('Meeting not found');
         return;
       }
 
-      const meeting = meetingJson.data.getMeetingById;
       setMeetingData(meeting);
 
       const startMs = parseTimestamp(meeting.startTime);

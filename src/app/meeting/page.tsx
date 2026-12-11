@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef, useMemo, Suspense } from 'react';
+import { useEffect, useState, useRef, useMemo, useCallback, memo, Suspense } from 'react';
 import {
   StreamCall,
   useStreamVideoClient,
@@ -12,6 +12,7 @@ import {
   hasAudio,
   hasVideo,
   hasScreenShare,
+  type StreamVideoParticipant,
 } from '@stream-io/video-react-sdk';
 
 import {
@@ -58,13 +59,13 @@ function MeetingPage() {
 
   if (!userId || !meetingId) {
     return (
-      <div className="h-screen flex items-center justify-center bg-slate-950">
+      <div className="h-screen flex items-center justify-center bg-[#0B1613]">
         <div className="text-center">
-          <div className="w-16 h-16 bg-brand/15 border border-brand/30 rounded-2xl flex items-center justify-center mx-auto mb-5">
-            <Loader2 className="w-8 h-8 text-indigo-400 animate-spin" />
+          <div className="w-16 h-16 bg-[#11221E] border border-[#1D352E] rounded-2xl flex items-center justify-center mx-auto mb-5">
+            <Loader2 className="w-8 h-8 text-[#00EB79] animate-spin" />
           </div>
           <p className="text-lg font-semibold text-white mb-1">Preparing meeting...</p>
-          <p className="text-sm text-slate-400">Validating session parameters</p>
+          <p className="text-sm text-[#92B5AC]">Validating session parameters</p>
         </div>
       </div>
     );
@@ -81,10 +82,10 @@ export default function Page() {
   return (
     <Suspense
       fallback={
-        <div className="h-screen flex items-center justify-center bg-slate-950">
+        <div className="h-screen flex items-center justify-center bg-[#0B1613]">
           <div className="text-center">
-            <div className="w-16 h-16 bg-brand/15 border border-brand/30 rounded-2xl flex items-center justify-center mx-auto mb-5">
-              <Loader2 className="w-8 h-8 text-indigo-400 animate-spin" />
+            <div className="w-16 h-16 bg-[#11221E] border border-[#1D352E] rounded-2xl flex items-center justify-center mx-auto mb-5">
+              <Loader2 className="w-8 h-8 text-[#00EB79] animate-spin" />
             </div>
             <p className="text-lg font-semibold text-white">Loading...</p>
           </div>
@@ -96,21 +97,189 @@ export default function Page() {
   );
 }
 
-// ─── Stats Sidebar ────────────────────────────────────────────────────────────
+// ─── Clock Helper ─────────────────────────────────────────────────────────────
+
+function formatDurationClock(s: number) {
+  const safe = Math.max(0, Math.floor(s));
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function MeetingClock({
+  meetingTotalDuration,
+  meetingStartTime,
+  onWarningThreshold,
+  onExpired,
+}: {
+  meetingTotalDuration: number;
+  meetingStartTime: number;
+  onWarningThreshold: (remainingSeconds: number) => void;
+  onExpired: () => void;
+}) {
+  const [elapsedTick, setElapsedTick] = useState(0);
+  const warningTriggeredRef = useRef(false);
+  const expiredTriggeredRef = useRef(false);
+
+  useEffect(() => {
+    const t = setInterval(() => setElapsedTick((v) => v + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const elapsedFromStart = meetingStartTime
+    ? Math.max(0, Math.floor((Date.now() - meetingStartTime) / 1000))
+    : elapsedTick;
+
+  const remainingSeconds = meetingTotalDuration
+    ? Math.max(0, meetingTotalDuration - elapsedFromStart)
+    : null;
+
+  useEffect(() => {
+    if (!meetingTotalDuration || !meetingStartTime || remainingSeconds === null) return;
+    if (remainingSeconds <= 60 && remainingSeconds > 0 && !warningTriggeredRef.current) {
+      warningTriggeredRef.current = true;
+      onWarningThreshold(remainingSeconds);
+    }
+    if (remainingSeconds <= 0 && !expiredTriggeredRef.current) {
+      expiredTriggeredRef.current = true;
+      onExpired();
+    }
+  }, [
+    remainingSeconds,
+    meetingTotalDuration,
+    meetingStartTime,
+    onWarningThreshold,
+    onExpired,
+  ]);
+
+  return (
+    <div className="flex items-center gap-2 bg-[#162E28] px-3 py-1.5 rounded-xl border border-[#1D352E]">
+      <Clock size={14} className="text-[#00EB79]" />
+      <span className="font-medium text-white tabular-nums">
+        {formatDurationClock(elapsedTick)}
+      </span>
+      {remainingSeconds !== null && (
+        <span
+          className={`text-[11px] font-medium tabular-nums ${
+            remainingSeconds <= 60 ? 'text-rose-400' : 'text-[#92B5AC]'
+          }`}
+        >
+          (-{formatDurationClock(remainingSeconds)})
+        </span>
+      )}
+    </div>
+  );
+}
+
+// ─── Memoized Participant Tile ────────────────────────────────────────────────
+
+const ParticipantTile = memo(function ParticipantTile({
+  participant,
+  isVideoOff,
+  isAudioOff,
+  isSharingScreen,
+  isFocused,
+  canFocus,
+  displayName,
+  onSelectFocus,
+}: {
+  participant: StreamVideoParticipant;
+  isVideoOff: boolean;
+  isAudioOff: boolean;
+  isSharingScreen: boolean;
+  isFocused: boolean;
+  canFocus: boolean;
+  displayName: string;
+  onSelectFocus: (sessionId: string) => void;
+}) {
+  return (
+    <div
+      className="relative bg-[#11221E] border border-[#1D352E] rounded-2xl overflow-hidden shadow-xl aspect-video group cursor-pointer transition-colors duration-200 hover:border-[#00EB79]/50"
+      onClick={() => {
+        if (canFocus) onSelectFocus(participant.sessionId);
+      }}
+    >
+      {isVideoOff ? (
+        <div className="absolute inset-0 flex items-center justify-center bg-[#11221E]">
+          <div className="text-center">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 bg-brand rounded-full flex items-center justify-center mx-auto mb-3 ring-4 ring-white/10">
+              <span className="text-2xl sm:text-3xl font-bold text-white">
+                {displayName.charAt(0).toUpperCase()}
+              </span>
+            </div>
+            <p className="text-white text-sm sm:text-base font-semibold">{displayName}</p>
+          </div>
+        </div>
+      ) : (
+        <div className="absolute inset-0">
+          <ParticipantView participant={participant} ParticipantViewUI={null} muteAudio />
+        </div>
+      )}
+      {canFocus && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectFocus(participant.sessionId);
+          }}
+          className="absolute top-3 left-3 bg-[#0B1613]/85 p-2 rounded-xl opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity z-10 hover:bg-[#11221E]"
+        >
+          {isFocused ? (
+            <Minimize2 size={16} className="text-white" />
+          ) : (
+            <Maximize2 size={16} className="text-white" />
+          )}
+        </button>
+      )}
+      <div className="absolute top-3 right-3 flex gap-1.5 z-10">
+        {isSharingScreen && (
+          <div className="bg-brand p-1.5 rounded-lg shadow">
+            <ScreenShare size={14} className="text-white" />
+          </div>
+        )}
+        {isAudioOff && (
+          <div className="bg-rose-600/90 p-1.5 rounded-lg shadow">
+            <MicOff size={14} className="text-white" />
+          </div>
+        )}
+        {isVideoOff && (
+          <div className="bg-rose-600/90 p-1.5 rounded-lg shadow">
+            <VideoOff size={14} className="text-white" />
+          </div>
+        )}
+      </div>
+      <div className="absolute bottom-3 left-3 bg-[#0B1613]/85 text-white px-3 py-1 rounded-lg text-xs font-medium max-w-[calc(100%-1.5rem)] truncate z-10 border border-[#1D352E]">
+        {displayName}
+      </div>
+    </div>
+  );
+});
+
+// ─── Stats Sidebar (subscribes independently — zero re-renders on video tiles) ─
 
 function StatsSidebar({
-  posture,
-  attention,
   cameraOff,
   visible,
   onToggle,
 }: {
-  posture: number;
-  attention: number;
   cameraOff: boolean;
   visible: boolean;
   onToggle: () => void;
 }) {
+  const { subscribeScores, getLatestScores } = useMeetingData();
+  const [scores, setScores] = useState(() => getLatestScores());
+
+  useEffect(() => {
+    setScores(getLatestScores());
+    return subscribeScores((next) => setScores(next));
+  }, [subscribeScores, getLatestScores]);
+
+  const posture = cameraOff ? 0 : Math.round(scores.posture);
+  const attention = cameraOff ? 0 : Math.round(scores.attention);
+
   const postureBadge =
     posture >= 70
       ? { text: 'text-emerald-400', bar: 'bg-emerald-500', hint: 'Good posture — keep it up' }
@@ -133,7 +302,6 @@ function StatsSidebar({
 
   return (
     <div className="relative flex h-full shrink-0">
-      {/* Floating collapse tab anchored cleanly at the right edge */}
       <button
         onClick={onToggle}
         className="absolute -left-7 top-1/2 -translate-y-1/2 z-20 w-7 h-14 bg-[#11221E] border border-[#1D352E] border-r-0 rounded-l-xl flex items-center justify-center shadow-lg hover:bg-[#162E28] transition-colors"
@@ -147,13 +315,12 @@ function StatsSidebar({
         )}
       </button>
 
-      {/* Panel collapses cleanly to width 0 with no dead space */}
       <div
         className={`h-full overflow-hidden border-l border-[#1D352E] bg-[#11221E] transition-all duration-300 ease-out ${
-          visible ? 'w-[252px]' : 'w-0 border-l-0'
+          visible ? 'w-[264px]' : 'w-0 border-l-0'
         }`}
       >
-        <div className="flex flex-col h-full overflow-y-auto w-[252px]">
+        <div className="flex flex-col h-full overflow-y-auto w-[264px]">
           <div className="px-4 py-3.5 border-b border-[#1D352E] flex items-center justify-between shrink-0">
             <span className="text-[11px] font-semibold text-[#92B5AC] uppercase tracking-wider flex items-center gap-1.5">
               <Activity size={13} className="text-[#00EB79]" />
@@ -165,7 +332,7 @@ function StatsSidebar({
                   cameraOff ? 'bg-slate-500' : 'bg-[#00EB79] animate-pulse'
                 }`}
               />
-              {cameraOff ? 'Paused' : 'Live'}
+              {cameraOff ? 'Standby' : 'Live'}
             </span>
           </div>
 
@@ -200,19 +367,25 @@ function StatsSidebar({
           </div>
 
           <div className="px-4 py-4 flex-1 space-y-3">
-            <span className="text-xs font-medium text-[#D7E8E3] block">
-              Engagement Pipeline
+            <span className="text-xs font-semibold text-[#00EB79] uppercase tracking-wider block">
+              Deep Engagement AI
             </span>
 
-            <div className="rounded-xl p-3.5 bg-[#0B1613] border border-[#1D352E]">
-              <div className="flex items-center gap-2 mb-2.5">
-                <span className="w-2 h-2 rounded-full bg-[#00EB79] animate-pulse shrink-0" />
-                <p className="text-xs font-medium text-[#D7E8E3] leading-tight">
-                  {cameraOff ? 'Waiting for camera...' : 'Analyzing engagement...'}
+            <div className="rounded-xl p-3.5 bg-[#0B1613] border border-[#1D352E] space-y-2.5">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    cameraOff ? 'bg-slate-500' : 'bg-[#00EB79] animate-pulse'
+                  }`}
+                />
+                <p className="text-xs font-semibold text-white leading-tight">
+                  {cameraOff
+                    ? 'Camera standby — attendance active'
+                    : 'Micro-expression analysis active'}
                 </p>
               </div>
 
-              <div className="overflow-hidden rounded-sm mb-2.5 h-1.5">
+              <div className="overflow-hidden rounded-sm h-1.5">
                 <div
                   className="flex gap-[3px]"
                   style={{
@@ -236,8 +409,12 @@ function StatsSidebar({
                 </div>
               </div>
 
-              <p className="text-[11px] leading-relaxed text-[#92B5AC]">
-                Full participant report is generated automatically when the host ends the session.
+              <p className="text-[11px] leading-relaxed text-[#D7E8E3]">
+                We are analyzing your expressions at a level even a human watching cannot access — decoding deep engagement and subtle facial cues to understand whether you are truly engaged.
+              </p>
+
+              <p className="text-[10.5px] leading-relaxed text-[#92B5AC] pt-1 border-t border-[#1D352E]">
+                Every participant&apos;s session report is automatically recorded and saved.
               </p>
             </div>
           </div>
@@ -292,17 +469,14 @@ function MeetingRoom({ callId, meetingId }: { callId: string; meetingId: string 
           return;
         }
 
-        if (videoEnabled) {
-          await c.camera.enable().catch(console.warn);
-        } else {
-          await c.camera.disable().catch(console.warn);
-        }
-
-        if (micEnabled) {
-          await c.microphone.enable().catch(console.warn);
-        } else {
-          await c.microphone.disable().catch(console.warn);
-        }
+        await Promise.all([
+          videoEnabled
+            ? c.camera.enable().catch(console.warn)
+            : c.camera.disable().catch(console.warn),
+          micEnabled
+            ? c.microphone.enable().catch(console.warn)
+            : c.microphone.disable().catch(console.warn),
+        ]);
 
         if (cancelled) {
           await c.leave().catch(() => {});
@@ -376,15 +550,8 @@ function MeetingWithChat({ meetingId }: { meetingId: string }) {
   const [showStats, setShowStats] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
   const [chatReady, setChatReady] = useState(false);
-  const { posture, attention } = useMeetingData();
-  const [meetingDuration, setMeetingDuration] = useState(0);
   const { useCameraState } = useCallStateHooks();
   const { isMute: cameraOff } = useCameraState();
-
-  useEffect(() => {
-    const t = setInterval(() => setMeetingDuration((v) => v + 1), 1000);
-    return () => clearInterval(t);
-  }, []);
 
   useEffect(() => {
     const checkMobile = () => {
@@ -418,6 +585,8 @@ function MeetingWithChat({ meetingId }: { meetingId: string }) {
     };
   }, [channel]);
 
+  const handleToggleChat = useCallback(() => setShowChat((v) => !v), []);
+
   return (
     <div
       className="flex bg-[#0B1613] relative overflow-hidden"
@@ -426,17 +595,14 @@ function MeetingWithChat({ meetingId }: { meetingId: string }) {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <MeetingUI
           meetingId={meetingId}
-          onToggleChat={() => setShowChat((v) => !v)}
+          onToggleChat={handleToggleChat}
           showChat={showChat}
-          meetingDuration={meetingDuration}
         />
       </div>
 
       {/* Stats sidebar (desktop) */}
       <div className="hidden md:flex h-full">
         <StatsSidebar
-          posture={posture}
-          attention={attention}
           cameraOff={cameraOff}
           visible={showStats}
           onToggle={() => setShowStats((v) => !v)}
@@ -454,7 +620,7 @@ function MeetingWithChat({ meetingId }: { meetingId: string }) {
           <div
             className={`${
               isMobile ? 'fixed inset-y-0 right-0 z-50 w-full max-w-sm' : 'w-[360px]'
-            } border-l border-slate-800 bg-white shadow-2xl flex flex-col`}
+            } border-l border-[#1D352E] bg-white shadow-2xl flex flex-col`}
           >
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-slate-50 shrink-0">
               <h3 className="font-semibold text-slate-900 text-base">Meeting Chat</h3>
@@ -498,23 +664,23 @@ function MeetingEndedScreen({
   const router = useRouter();
   return (
     <div
-      className="flex items-center justify-center bg-slate-950 px-4"
+      className="flex items-center justify-center bg-[#0B1613] px-4"
       style={{ height: '100dvh' }}
     >
-      <div className="text-center max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl">
+      <div className="text-center max-w-md w-full bg-[#11221E] border border-[#1D352E] rounded-2xl p-8 shadow-2xl">
         <div className="w-16 h-16 bg-red-500/10 rounded-2xl flex items-center justify-center mx-auto mb-5 border border-red-500/25">
           <PhoneOff className="w-8 h-8 text-red-400" />
         </div>
         <h2 className="text-2xl font-bold text-white mb-2">Meeting Ended</h2>
-        <p className="text-slate-400 text-sm mb-6">
+        <p className="text-[#92B5AC] text-sm mb-6">
           {isHost
-            ? 'The meeting has ended and engagement analytics have been saved.'
-            : 'The scheduled meeting duration has ended.'}
+            ? 'The meeting has ended and engagement analytics have been saved for every participant.'
+            : 'The host has ended the meeting and engagement reports are ready.'}
         </p>
         <div className="flex gap-3">
           <button
             onClick={() => router.push('/main')}
-            className="flex-1 px-4 py-2.5 rounded-xl border border-slate-700 text-slate-200 hover:bg-slate-800 text-sm font-medium transition-colors"
+            className="flex-1 px-4 py-2.5 rounded-xl border border-[#1D352E] text-[#D7E8E3] hover:bg-[#162E28] text-sm font-medium transition-colors"
           >
             Dashboard
           </button>
@@ -534,12 +700,10 @@ function MeetingUI({
   meetingId,
   onToggleChat,
   showChat,
-  meetingDuration,
 }: {
   meetingId: string;
   onToggleChat: () => void;
   showChat: boolean;
-  meetingDuration: number;
 }) {
   const router = useRouter();
   const call = useCall();
@@ -558,47 +722,51 @@ function MeetingUI({
     videoRef,
     faceBoxRef,
     onScores,
-    notifyCameraOff,
-    notifyCameraOn,
+    syncCameraState,
     leaveSession,
+    markEndedRemotely,
   } = useMeetingData();
 
   const [focusedParticipant, setFocusedParticipant] = useState<string | null>(null);
   const [screenShareError, setScreenShareError] = useState<string | null>(null);
-  const [showWarning, setShowWarning] = useState(false);
+  const [warningRemaining, setWarningRemaining] = useState<number | null>(null);
   const [meetingEnded, setMeetingEnded] = useState(false);
-  const warningShownRef = useRef(false);
   const endedRef = useRef(false);
-  const prevCameraOffRef = useRef<boolean | null>(null);
+  const syncedCameraStateRef = useRef<boolean | null>(null);
 
   const screenSharingParticipant = participants.find((p) => hasScreenShare(p));
   const screenShareSessionId = screenSharingParticipant?.sessionId;
   const someoneIsSharing = !!screenSharingParticipant;
 
-  const elapsedSeconds = meetingStartTime
-    ? Math.max(0, Math.floor((Date.now() - meetingStartTime) / 1000))
-    : meetingDuration;
+  const handleWarningThreshold = useCallback((remaining: number) => {
+    setWarningRemaining(remaining);
+  }, []);
 
-  const remainingSeconds = meetingTotalDuration
-    ? Math.max(0, meetingTotalDuration - elapsedSeconds)
-    : null;
+  const handleClockExpired = useCallback(() => {
+    if (endedRef.current) return;
+    endedRef.current = true;
+    setWarningRemaining(null);
+    setMeetingEnded(true);
+    leaveSession().finally(() => {
+      call?.leave().catch((e: Error) => console.warn('Auto-leave error:', e));
+    });
+  }, [call, leaveSession]);
 
+  // Immediately exit cleanly if the host ends the call remotely
   useEffect(() => {
-    if (!meetingTotalDuration || !meetingStartTime) return;
-    const remaining = meetingTotalDuration - elapsedSeconds;
-    if (remaining <= 60 && remaining > 0 && !warningShownRef.current) {
-      warningShownRef.current = true;
-      setShowWarning(true);
-    }
-    if (remaining <= 0 && !endedRef.current) {
+    if (!call) return;
+    const unsubscribe = call.on('call.ended', () => {
+      if (endedRef.current) return;
       endedRef.current = true;
-      setShowWarning(false);
+      markEndedRemotely();
+      setWarningRemaining(null);
       setMeetingEnded(true);
-      leaveSession().finally(() => {
-        call?.leave().catch((e: Error) => console.warn('Auto-leave error:', e));
-      });
-    }
-  }, [meetingDuration, meetingTotalDuration, meetingStartTime, elapsedSeconds, call, leaveSession]);
+      call.leave().catch(() => {});
+    });
+    return () => {
+      unsubscribe?.();
+    };
+  }, [call, markEndedRemotely]);
 
   useEffect(() => {
     if (someoneIsSharing && screenShareSessionId) {
@@ -619,16 +787,13 @@ function MeetingUI({
   // Single unified FaceMesh instance (disabled automatically when camera is off)
   useFaceMesh(videoRef, onScores, faceBoxRef, !cameraOff);
 
-  // Sync Stream camera state with hidden analytics <video> and backend
+  // Sync Stream camera state (from mount onward) with hidden analytics <video> & backend
   useEffect(() => {
-    if (prevCameraOffRef.current !== null && prevCameraOffRef.current !== cameraOff) {
-      if (cameraOff) {
-        notifyCameraOff();
-      } else {
-        notifyCameraOn();
-      }
+    const isCamOn = !cameraOff;
+    if (syncedCameraStateRef.current !== isCamOn) {
+      syncedCameraStateRef.current = isCamOn;
+      syncCameraState(isCamOn).catch(() => {});
     }
-    prevCameraOffRef.current = cameraOff;
 
     const videoEl = videoRef.current;
     if (!videoEl) return;
@@ -646,11 +811,12 @@ function MeetingUI({
 
     videoEl.srcObject = new MediaStream([track]);
     videoEl.play().catch(() => {});
-  }, [cameraOff, mediaStream, videoRef, notifyCameraOff, notifyCameraOn]);
+  }, [cameraOff, mediaStream, videoRef, syncCameraState]);
 
   const searchParams = useSearchParams();
   const userIdNum = Number(searchParams.get('userId') || 0);
   const meetingIdNum = Number(searchParams.get('meetingId') || 0);
+  const enableCvUpload = process.env.NEXT_PUBLIC_ENABLE_CV_UPLOAD === 'true';
 
   const { start, stop } = useDeepProcess(videoRef, `${API_PREFIX}/api/upload`, {
     userId: userIdNum,
@@ -663,7 +829,7 @@ function MeetingUI({
   });
 
   useEffect(() => {
-    if (cameraOff) {
+    if (!enableCvUpload || cameraOff) {
       stop();
       return;
     }
@@ -674,7 +840,7 @@ function MeetingUI({
       clearInterval(interval);
       stop();
     };
-  }, [cameraOff, start, stop]);
+  }, [enableCvUpload, cameraOff, start, stop]);
 
   const toggleMic = async () => {
     try {
@@ -731,17 +897,6 @@ function MeetingUI({
     }
   };
 
-  const formatDuration = (s: number) => {
-    const safe = Math.max(0, Math.floor(s));
-    const hrs = Math.floor(safe / 3600);
-    const mins = Math.floor((safe % 3600) / 60);
-    const secs = safe % 60;
-    if (hrs > 0) {
-      return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-    }
-    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  };
-
   const nameOf = (p?: { isLocalParticipant?: boolean; name?: string; userId?: string }) =>
     !p ? 'Guest' : p.isLocalParticipant ? 'You' : p.name || p.userId || 'Guest';
 
@@ -783,14 +938,14 @@ function MeetingUI({
         }}
       />
 
-      {showWarning && remainingSeconds !== null && remainingSeconds > 0 && (
+      {warningRemaining !== null && warningRemaining > 0 && (
         <div className="shrink-0 mx-4 mt-3 flex items-center gap-3 bg-amber-500/15 border border-amber-500/30 text-amber-200 px-4 py-2.5 rounded-xl text-sm">
           <AlertTriangle size={16} className="shrink-0 text-amber-400" />
           <span className="font-medium">
-            Meeting ends in {formatDuration(remainingSeconds)} — please wrap up.
+            Meeting ends in {formatDurationClock(warningRemaining)} — please wrap up.
           </span>
           <button
-            onClick={() => setShowWarning(false)}
+            onClick={() => setWarningRemaining(null)}
             className="ml-auto shrink-0 hover:text-white"
           >
             <X size={14} />
@@ -827,21 +982,12 @@ function MeetingUI({
         </div>
 
         <div className="flex gap-2.5 text-xs sm:text-sm">
-          <div className="flex items-center gap-2 bg-[#162E28] px-3 py-1.5 rounded-xl border border-[#1D352E]">
-            <Clock size={14} className="text-[#00EB79]" />
-            <span className="font-medium text-white tabular-nums">
-              {formatDuration(meetingDuration)}
-            </span>
-            {remainingSeconds !== null && (
-              <span
-                className={`text-[11px] font-medium tabular-nums ${
-                  remainingSeconds <= 60 ? 'text-rose-400' : 'text-[#92B5AC]'
-                }`}
-              >
-                (-{formatDuration(remainingSeconds)})
-              </span>
-            )}
-          </div>
+          <MeetingClock
+            meetingTotalDuration={meetingTotalDuration}
+            meetingStartTime={meetingStartTime}
+            onWarningThreshold={handleWarningThreshold}
+            onExpired={handleClockExpired}
+          />
           <div className="flex items-center gap-1.5 bg-[#162E28] px-3 py-1.5 rounded-xl border border-[#1D352E]">
             <Users size={14} className="text-[#00EB79]" />
             <span className="font-medium text-white">{participants.length}</span>
@@ -934,84 +1080,21 @@ function MeetingUI({
           </div>
         ) : (
           <div className={`grid gap-3 sm:gap-4 ${getGridClass()}`}>
-            {displayParticipants.map((p) => {
-              const isVideoOff = p.isLocalParticipant ? cameraOff : !hasVideo(p);
-              const isAudioOff = p.isLocalParticipant ? isMute : !hasAudio(p);
-              const isSharingScreen = hasScreenShare(p);
-              return (
-                <div
-                  key={p.sessionId}
-                  className="relative bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl aspect-video group cursor-pointer transition-all duration-200 hover:border-indigo-500/40"
-                  onClick={() => {
-                    if (participants.length > 1) {
-                      setFocusedParticipant(
-                        focusedParticipant === p.sessionId ? null : p.sessionId
-                      );
-                    }
-                  }}
-                >
-                  {isVideoOff ? (
-                    <div className="absolute inset-0 flex items-center justify-center bg-[#11221E]">
-                      <div className="text-center">
-                        <div className="w-20 h-20 sm:w-24 sm:h-24 bg-brand rounded-full flex items-center justify-center mx-auto mb-3 ring-4 ring-white/10">
-                          <span className="text-2xl sm:text-3xl font-bold text-white">
-                            {nameOf(p).charAt(0).toUpperCase()}
-                          </span>
-                        </div>
-                        <p className="text-white text-sm sm:text-base font-semibold">
-                          {nameOf(p)}
-                        </p>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="absolute inset-0">
-                      <ParticipantView
-                        participant={p}
-                        ParticipantViewUI={null}
-                        muteAudio
-                      />
-                    </div>
-                  )}
-                  {participants.length > 1 && (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setFocusedParticipant(
-                          focusedParticipant === p.sessionId ? null : p.sessionId
-                        );
-                      }}
-                      className="absolute top-3 left-3 bg-slate-950/75 backdrop-blur-md p-2 rounded-xl opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity z-10 hover:bg-slate-900"
-                    >
-                      {focusedParticipant === p.sessionId ? (
-                        <Minimize2 size={16} className="text-white" />
-                      ) : (
-                        <Maximize2 size={16} className="text-white" />
-                      )}
-                    </button>
-                  )}
-                  <div className="absolute top-3 right-3 flex gap-1.5 z-10">
-                    {isSharingScreen && (
-                      <div className="bg-teal-600 p-1.5 rounded-lg shadow">
-                        <ScreenShare size={14} className="text-white" />
-                      </div>
-                    )}
-                    {isAudioOff && (
-                      <div className="bg-rose-600/90 p-1.5 rounded-lg shadow">
-                        <MicOff size={14} className="text-white" />
-                      </div>
-                    )}
-                    {isVideoOff && (
-                      <div className="bg-rose-600/90 p-1.5 rounded-lg shadow">
-                        <VideoOff size={14} className="text-white" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="absolute bottom-3 left-3 bg-slate-950/80 backdrop-blur-md text-white px-3 py-1 rounded-lg text-xs font-medium max-w-[calc(100%-1.5rem)] truncate z-10 border border-white/10">
-                    {nameOf(p)}
-                  </div>
-                </div>
-              );
-            })}
+            {displayParticipants.map((p) => (
+              <ParticipantTile
+                key={p.sessionId}
+                participant={p}
+                isVideoOff={p.isLocalParticipant ? cameraOff : !hasVideo(p)}
+                isAudioOff={p.isLocalParticipant ? isMute : !hasAudio(p)}
+                isSharingScreen={hasScreenShare(p)}
+                isFocused={focusedParticipant === p.sessionId}
+                canFocus={participants.length > 1}
+                displayName={nameOf(p)}
+                onSelectFocus={(sid) =>
+                  setFocusedParticipant((prev) => (prev === sid ? null : sid))
+                }
+              />
+            ))}
           </div>
         )}
 
@@ -1019,7 +1102,7 @@ function MeetingUI({
           <div className="mt-4 text-center">
             <button
               onClick={() => setFocusedParticipant(null)}
-              className="text-xs font-medium text-indigo-300 hover:text-teal-300 underline transition-colors"
+              className="text-xs font-medium text-[#00EB79] hover:text-white underline transition-colors"
             >
               Show all participants
             </button>
